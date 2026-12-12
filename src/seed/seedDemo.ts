@@ -4,21 +4,20 @@ import { generateDemoWeekend } from '../demo/generateWeekend';
 import { FERMA_ID, OBJECT_TYPES, SCHEMA, type AttrDef, type ObjectTypeName } from './assetsModel';
 
 /**
- * "Load demo weekend": creates the Ferma Assets schema and a JSM project, then seeds Meridian Racing.
+ * "Load demo weekend": creates the Ferma Assets schema, then seeds Meridian Racing into Assets and into a
+ * JSM service project the admin picks (the app does not create projects: JSM project creation over REST
+ * is not reliable across sites).
  * Runs as a sequence of short steps (each well inside the resolver time limit). The UI calls runSeedStep
  * until it reports done. Every step is idempotent: it finds what already exists before creating anything.
  */
 
-export const PROJECT = { key: 'FERMA', name: 'Ferma Faults' };
+/** Project key used when an admin names a project for Ferma by key. */
+const FALLBACK_KEY = 'FERMA';
 
-/** JSM templates to try, most suitable first. Template availability varies by site and plan. */
-export const PROJECT_TEMPLATES = [
-  'com.atlassian.servicedesk:simplified-general-service-desk-it',
-  'com.atlassian.servicedesk:simplified-it-service-management',
-  'com.atlassian.servicedesk:simplified-internal-service-desk',
-  'com.atlassian.servicedesk:simplified-blank-project-it',
-  'com.atlassian.servicedesk:next-gen-it-service-desk',
-];
+/** Thrown when the seeder needs the admin to pick or create a service project. */
+export class NeedsProjectError extends Error {
+  readonly code = 'NEEDS_PROJECT';
+}
 
 /** Request types that fit a car fault, best first. */
 const REQUEST_TYPE_PREFERENCE = [/fault/i, /broken hardware/i, /problem/i, /incident/i, /report/i, /issue/i, /help/i];
@@ -37,15 +36,11 @@ export interface SeedState {
   /** Ferma id (e.g. "car-23", "pa-034") -> Assets object key (e.g. "FERMA-12"). */
   objectKeys: Record<string, string>;
   serviceDeskId?: string;
-  /** Key of the JSM project faults go to (FERMA when the seeder created it, or an admin-made Ferma project). */
+  /** Key of the JSM service project faults go to. */
   projectKey?: string;
   requestTypeId?: string;
   /** Ferma fault id -> JSM issue key. */
   faultIssues: Record<string, string>;
-  /** Project creation: which template to try next, and whether FERMA was created by this seeder. */
-  templateIndex?: number;
-  createdProjectWithTemplate?: string;
-  projectChecks?: number;
   lastError?: string;
 }
 
@@ -55,6 +50,8 @@ export interface SeedDeps {
   /** Calls made as the clicking admin, used when the app identity is not allowed (project lead, requests). */
   user: ProductClient;
   accountId: string;
+  /** Service project key the admin picked in Setup; when absent the seeder uses a "Ferma" project or the only one. */
+  projectKey?: string;
   load(): Promise<SeedState | undefined>;
   save(state: SeedState): Promise<void>;
   saveWeekend(weekend: DemoWeekend): Promise<void>;
@@ -200,65 +197,39 @@ const STEP_IMPL: Record<StepName, StepImpl> = {
     return `Seeded ${w.parts.length} parts (${w.parts.filter((p) => !p.installedOnCarId).length} spares).`;
   },
 
-  async project({ app, user, accountId }, state) {
-    const desk = await findServiceDesk(app, user);
-    if (desk) {
-      state.serviceDeskId = desk.id;
-      state.projectKey = desk.projectKey;
-      const types = await app.request<{ values: { id: string; name: string }[] }>(
-        'GET',
-        `/rest/servicedeskapi/servicedesk/${enc(desk.id)}/requesttype?limit=100`,
-      );
-      if (!types.values.length) return { pending: `Waiting for JSM to set up request types in ${desk.projectKey}…` };
-      const preferred =
-        REQUEST_TYPE_PREFERENCE.map((re) => types.values.find((t) => re.test(t.name))).find(Boolean) ?? types.values[0];
-      state.requestTypeId = preferred.id;
-      return `JSM project ${desk.projectKey} ready; faults use request type "${preferred.name}".`;
-    }
-
-    const existing = await getProject(app, user);
-    if (existing && !state.createdProjectWithTemplate) {
-      throw new Error(
-        `A project with key ${PROJECT.key} already exists and is not a JSM service project. Rename its key, or delete it, then load the demo again.`,
+  async project({ app, user, projectKey }, state) {
+    const desks = await listServiceProjects(app, user);
+    const desk = chooseFaultProject(desks, projectKey);
+    if (!desk) {
+      throw new NeedsProjectError(
+        projectKey
+          ? `Service project ${projectKey} was not found. Pick another one and load again.`
+          : desks.length
+            ? 'Pick the service project Ferma should log faults in, then load again.'
+            : 'Ferma logs faults in a Jira Service Management project. Create a service space (any template), then load again.',
       );
     }
-    if (existing && state.createdProjectWithTemplate) {
-      // JSM provisions a new service project asynchronously; give it a few calls before giving up on this template.
-      state.projectChecks = (state.projectChecks ?? 0) + 1;
-      if (state.projectChecks < 4) return { pending: `Setting up JSM project ${PROJECT.key}…` };
-      // This template made a project without a service desk. Move our own broken project to the trash (recoverable) and try the next.
-      await deleteProjectToTrash(app, user);
-      state.templateIndex = (state.templateIndex ?? 0) + 1;
-      state.createdProjectWithTemplate = undefined;
-      state.projectChecks = 0;
-      return { pending: 'Template did not produce a service project; trying another.' };
-    }
-
-    const index = state.templateIndex ?? 0;
-    const template = PROJECT_TEMPLATES[index];
-    if (!template) throw new Error('Could not create a JSM service project on this site. Create one with key FERMA, then load the demo again.');
-    try {
-      await createProject(app, user, accountId, template);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 400) {
-        state.templateIndex = index + 1;
-        return { pending: 'Template not available here; trying another.' };
-      }
-      throw e;
-    }
-    state.createdProjectWithTemplate = template;
-    state.projectChecks = 0;
-    return { pending: `Created project ${PROJECT.key}; waiting for JSM…` };
+    state.serviceDeskId = desk.id;
+    state.projectKey = desk.projectKey;
+    const types = await app.request<{ values: { id: string; name: string }[] }>(
+      'GET',
+      `/rest/servicedeskapi/servicedesk/${enc(desk.id)}/requesttype?limit=100`,
+    );
+    if (!types.values.length) throw new Error(`Service project ${desk.projectKey} has no request types. Add one, then load again.`);
+    const preferred =
+      REQUEST_TYPE_PREFERENCE.map((re) => types.values.find((t) => re.test(t.name))).find(Boolean) ?? types.values[0];
+    state.requestTypeId = preferred.id;
+    return `Faults go to ${desk.projectName ?? desk.projectKey} (${desk.projectKey}) as "${preferred.name}".`;
   },
 
   async requests({ app, user, accountId }, state, w) {
-    Object.assign(state.faultIssues, await findExistingFaultIssues(app, state.projectKey ?? PROJECT.key));
+    Object.assign(state.faultIssues, await findExistingFaultIssues(app, state.projectKey ?? FALLBACK_KEY));
     const open = w.faults.filter((f) => f.status !== 'resolved' && !state.faultIssues[f.id]);
     for (const f of open) {
       const key = await createFaultRequest(app, user, accountId, state, w, f);
       state.faultIssues[f.id] = key;
     }
-    return `Logged ${Object.keys(state.faultIssues).length} open faults in ${state.projectKey ?? PROJECT.key}.`;
+    return `Logged ${Object.keys(state.faultIssues).length} open faults in ${state.projectKey ?? FALLBACK_KEY}.`;
   },
 
   async store(deps, state, w) {
@@ -397,66 +368,32 @@ async function findExistingFaultIssues(app: ProductClient, projectKey: string): 
 
 /** The Ferma service project: key FERMA, or one an admin made with a name starting "Ferma" (e.g. key FRM). */
 export function pickFermaDesk<T extends { projectKey: string; projectName?: string }>(desks: T[]): T | undefined {
-  return desks.find((d) => d.projectKey === PROJECT.key) ?? desks.find((d) => /^ferma\b/i.test(d.projectName ?? ''));
+  return desks.find((d) => d.projectKey === FALLBACK_KEY) ?? desks.find((d) => /^ferma\b/i.test(d.projectName ?? ''));
 }
 
-async function findServiceDesk(app: ProductClient, user: ProductClient): Promise<{ id: string; projectKey: string } | undefined> {
+export interface ServiceProject {
+  id: string;
+  projectKey: string;
+  projectName?: string;
+}
+
+/** Service projects on the site (as the app, falling back to the admin if the app cannot list them). */
+export async function listServiceProjects(app: ProductClient, user: ProductClient): Promise<ServiceProject[]> {
   for (const client of [app, user]) {
     try {
-      const desks = await client.request<{ values: { id: string; projectKey: string; projectName?: string }[] }>(
-        'GET',
-        '/rest/servicedeskapi/servicedesk?limit=100',
-      );
-      const desk = pickFermaDesk(desks.values);
-      if (desk) return desk;
+      const desks = await client.request<{ values: ServiceProject[] }>('GET', '/rest/servicedeskapi/servicedesk?limit=100');
+      if (desks.values.length || client === user) return desks.values.map(({ id, projectKey, projectName }) => ({ id, projectKey, projectName }));
     } catch (e) {
       if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) throw e;
     }
   }
-  return undefined;
+  return [];
 }
 
-async function getProject(app: ProductClient, user: ProductClient): Promise<{ key: string } | undefined> {
-  for (const client of [app, user]) {
-    try {
-      return await client.request<{ key: string }>('GET', `/rest/api/3/project/${PROJECT.key}`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) continue;
-      if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) throw e;
-    }
-  }
-  return undefined;
-}
-
-async function deleteProjectToTrash(app: ProductClient, user: ProductClient) {
-  for (const client of [app, user]) {
-    try {
-      await client.request('DELETE', `/rest/api/3/project/${PROJECT.key}?enableUndo=true`);
-      return;
-    } catch (e) {
-      if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) throw e;
-    }
-  }
-  throw new Error(`Could not remove the incomplete ${PROJECT.key} project.`);
-}
-
-/** Creates the project as the app, or as the clicking admin if the app identity is not allowed. */
-async function createProject(app: ProductClient, user: ProductClient, accountId: string, template: string) {
-  const body = {
-    key: PROJECT.key,
-    name: PROJECT.name,
-    description: 'Car faults for Ferma repair planning (Meridian Racing demo).',
-    projectTypeKey: 'service_desk',
-    projectTemplateKey: template,
-    leadAccountId: accountId,
-    assigneeType: 'UNASSIGNED',
-  };
-  try {
-    await app.request('POST', '/rest/api/3/project', body);
-  } catch (e) {
-    if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) throw e;
-    await user.request('POST', '/rest/api/3/project', body);
-  }
+/** The admin's pick if given; otherwise key FERMA, a project named "Ferma…", or the only service project. */
+export function chooseFaultProject<T extends ServiceProject>(desks: T[], chosenKey?: string): T | undefined {
+  if (chosenKey) return desks.find((d) => d.projectKey === chosenKey);
+  return pickFermaDesk(desks) ?? (desks.length === 1 ? desks[0] : undefined);
 }
 
 function faultDescription(w: DemoWeekend, f: Fault, state: SeedState): string {

@@ -29,7 +29,7 @@ src/
     client.ts             Product REST client (asApp / asUser) with ApiError
   seed/
     assetsModel.ts        Assets schema Ferma creates: Chassis, Car, Part Type, Part (+ "Ferma ID" for idempotency)
-    seedDemo.ts           "Load demo weekend": short idempotent steps (Assets schema, types, objects, JSM project, requests, storage)
+    seedDemo.ts           "Load demo weekend": short idempotent steps (Assets schema, types, objects, chosen JSM project, requests, storage)
     seedDemo.test.ts      Runs the seeder against an in-memory fake of the Assets and JSM APIs
   rules/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
@@ -50,7 +50,7 @@ Seeder notes (learned on the dev site):
 - Attribute codes: type 0 with defaultTypeId (0 Text, 1 Integer, 6 DateTime, 10 Select); type 1 = reference (typeValue = target object type id, additionalValue = reference type id).
 - Object type descriptions are limited to 70 characters.
 - `icon/global` and `config/referencetype` return 401 for the app; the seeder falls back to icons and reference types used by existing schemas.
-- Creating a JSM project via `POST /rest/api/3/project` failed on the dev site: the templates tried don't exist there, and one produced a service_desk project with no service desk. The seeder therefore uses a service project with key FERMA or a name starting "Ferma" (dev site: "Ferma Race Faults", key FRM, made in the Jira UI). Whether to add a project picker in Setup for judges is still open.
+- The app does not create JSM projects: `POST /rest/api/3/project` failed on the dev site (templates missing; one made a service_desk project with no service desk). Setup shows a picker of service projects (`listServiceProjects` resolver); the choice is saved in Forge storage (`settings:faultProjectKey`). With no choice it uses key FERMA, a project named "Ferma…", or the only service project; otherwise `seedStep` returns `{ needsProject }` and the UI asks. Dev site project: "Ferma Race Faults", key FRM.
 - Request type preference for faults: fault, broken hardware, problem, incident, report, issue, help.
 - Fault requests carry an indexed `ferma` issue property (manifest `jira:entityProperty`) so the seeder can find them again.
 

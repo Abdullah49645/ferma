@@ -3,9 +3,9 @@ import { kvs } from '@forge/kvs';
 import { forgeClient } from './atlassian/client';
 import type { DemoWeekend } from './domain/types';
 import { summarizeRules } from './rules/rules';
-import { runSeedStep, STEPS, type SeedState } from './seed/seedDemo';
+import { chooseFaultProject, listServiceProjects, NeedsProjectError, runSeedStep, STEPS, type SeedState } from './seed/seedDemo';
 
-const KEYS = { seed: 'seed:state', weekend: 'demo:weekend', clock: 'demo:clock' } as const;
+const KEYS = { seed: 'seed:state', weekend: 'demo:weekend', clock: 'demo:clock', faultProject: 'settings:faultProjectKey' } as const;
 
 interface DemoClock {
   /** Demo time at the moment the demo was loaded. */
@@ -29,19 +29,36 @@ resolver.define('getStatus', async () => ({
   serverTime: new Date().toISOString(),
 }));
 
-resolver.define('seedStep', async ({ context }) => {
-  const result = await runSeedStep({
-    app: forgeClient('app'),
-    user: forgeClient('user'),
-    accountId: context.accountId as string,
-    load: () => kvs.get<SeedState>(KEYS.seed),
-    save: (s) => kvs.set(KEYS.seed, s),
-    saveWeekend: async (w) => {
-      await kvs.set(KEYS.weekend, w);
-      await kvs.set<DemoClock>(KEYS.clock, { demoStart: w.now, realStart: new Date().toISOString() });
-    },
-  });
-  return result;
+/** Service projects the admin can pick for fault requests, with the one Ferma would use by default. */
+resolver.define('listServiceProjects', async () => {
+  const projects = await listServiceProjects(forgeClient('app'), forgeClient('user'));
+  const saved = await kvs.get<string>(KEYS.faultProject);
+  const suggested = chooseFaultProject(projects, saved && projects.some((p) => p.projectKey === saved) ? saved : undefined);
+  return { projects, selectedKey: suggested?.projectKey ?? null };
+});
+
+resolver.define('seedStep', async ({ payload, context }) => {
+  const chosen = (payload as { projectKey?: string } | undefined)?.projectKey;
+  if (chosen) await kvs.set(KEYS.faultProject, chosen);
+  const projectKey = chosen ?? (await kvs.get<string>(KEYS.faultProject)) ?? undefined;
+  try {
+    return await runSeedStep({
+      app: forgeClient('app'),
+      user: forgeClient('user'),
+      accountId: context.accountId as string,
+      projectKey,
+      load: () => kvs.get<SeedState>(KEYS.seed),
+      save: (s) => kvs.set(KEYS.seed, s),
+      saveWeekend: async (w) => {
+        await kvs.set(KEYS.weekend, w);
+        await kvs.set<DemoClock>(KEYS.clock, { demoStart: w.now, realStart: new Date().toISOString() });
+      },
+    });
+  } catch (e) {
+    // Errors thrown from a resolver lose their type in the UI; return this one as data so the UI can show the picker.
+    if (e instanceof NeedsProjectError) return { needsProject: true, message: e.message };
+    throw e;
+  }
 });
 
 resolver.define('getWeekendSummary', async () => {

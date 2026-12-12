@@ -5,19 +5,17 @@ vi.mock('@forge/api', () => ({ default: {}, assumeTrustedRoute: (p: string) => p
 import { ApiError, type Method, type ProductClient } from '../atlassian/client';
 import type { DemoWeekend } from '../domain/types';
 import { generateDemoWeekend } from '../demo/generateWeekend';
-import { pickFermaDesk, runSeedStep, STEPS, type SeedState } from './seedDemo';
+import { NeedsProjectError, pickFermaDesk, runSeedStep, STEPS, type SeedState } from './seedDemo';
 
 /** In-memory stand-in for the Assets and JSM REST APIs: just enough behaviour for the seeder. */
-function fakeSite(opts: { appMayCreateProject?: boolean } = {}) {
+function fakeSite(opts: { desks?: { id: string; projectKey: string; projectName?: string }[]; chosenKey?: string } = {}) {
   let nextId = 100;
   const id = () => String(nextId++);
   const schemas: { id: string; objectSchemaKey: string }[] = [];
   const types: { id: string; name: string; schemaId: string }[] = [];
   const attrs: Record<string, { id: string; name: string }[]> = {};
   const objects: { objectKey: string; typeId: string; attributes: { objectTypeAttributeId: string; objectAttributeValues: { value: string }[] }[] }[] = [];
-  const desks: { id: string; projectKey: string }[] = [];
-  const projects: string[] = [];
-  const trashed: string[] = [];
+  const desks = opts.desks ?? [{ id: '7', projectKey: 'FRM', projectName: 'Ferma Race Faults' }];
   const issues: Record<string, unknown> = {};
   const props: Record<string, unknown> = {};
   const calls: string[] = [];
@@ -55,22 +53,7 @@ function fakeSite(opts: { appMayCreateProject?: boolean } = {}) {
         return r({ values: objects.filter((o) => o.typeId === typeId), isLast: true });
       }
       if (p.startsWith('/rest/servicedeskapi/servicedesk?')) return r({ values: desks });
-      if (p === '/rest/api/3/project') {
-        if (actor === 'app' && !opts.appMayCreateProject) throw new ApiError(method, path, 403, 'no');
-        if (projects.includes(body.key)) throw new ApiError(method, path, 400, 'key in use');
-        // Like the real site: one template makes a project with no service desk, one is refused, others work.
-        if (body.projectTemplateKey.endsWith('general-service-desk-it')) { projects.push(body.key); return r({ key: body.key }); }
-        if (body.projectTemplateKey.endsWith('it-service-management')) throw new ApiError(method, path, 400, 'bad template');
-        projects.push(body.key);
-        desks.push({ id: '7', projectKey: body.key });
-        return r({ key: body.key });
-      }
-      if (p.split('?')[0] === '/rest/api/3/project/FERMA') {
-        if (!projects.includes('FERMA')) throw new ApiError(method, path, 404, 'none');
-        if (method === 'DELETE') { trashed.push('FERMA'); projects.splice(projects.indexOf('FERMA'), 1); return r(undefined); }
-        return r({ key: 'FERMA' });
-      }
-      if (p.startsWith('/rest/servicedeskapi/servicedesk/7/requesttype')) return r({ values: [{ id: '30', name: 'Ask a question' }, { id: '31', name: 'Report a problem' }] });
+      if (/^\/rest\/servicedeskapi\/servicedesk\/\w+\/requesttype/.test(p)) return r({ values: [{ id: '30', name: 'Ask a question' }, { id: '31', name: 'Report a problem' }] });
       if (p === '/rest/servicedeskapi/request') { const key = `FERMA-${Object.keys(issues).length + 1}`; issues[key] = body; return r({ issueKey: key }); }
       if (p.startsWith('/rest/api/3/search/jql')) {
         return r({ issues: Object.keys(props).map((key) => ({ key, properties: { ferma: props[key] } })) });
@@ -87,11 +70,12 @@ function fakeSite(opts: { appMayCreateProject?: boolean } = {}) {
     app: handler('app'),
     user: handler('user'),
     accountId: 'acc-1',
+    projectKey: opts.chosenKey,
     load: async () => (state ? structuredClone(state) : undefined),
     save: async (s: SeedState) => void (state = structuredClone(s)),
     saveWeekend: async (w: DemoWeekend) => void (weekend = w),
   };
-  return { deps, calls, objects, issues, props, desks, trashed, projects, get state() { return state; }, get weekend() { return weekend; }, reset: () => (state = undefined) };
+  return { deps, calls, objects, issues, props, desks, get state() { return state; }, get weekend() { return weekend; }, reset: () => (state = undefined) };
 }
 
 async function runAll(site: ReturnType<typeof fakeSite>) {
@@ -113,25 +97,36 @@ describe('demo seeder', () => {
     expect(site.weekend!.faults.filter((f) => f.issueKey).map((f) => f.id).sort()).toEqual(open.map((f) => f.id).sort());
   });
 
-  it('prefers a fault-like request type and falls back to the admin to create the project', async () => {
+  it('prefers a fault-like request type in the Ferma project', async () => {
     const site = fakeSite();
     await runAll(site);
     expect(site.state!.requestTypeId).toBe('31');
-    expect(site.calls).toContain('user POST /rest/api/3/project');
+    expect(site.state!.projectKey).toBe('FRM');
+    expect(site.calls.some((c) => c.includes('/rest/api/3/project'))).toBe(false);
   });
 
-  it('moves its own project to the trash when a template makes no service desk, then tries the next', async () => {
-    const site = fakeSite();
+  it('uses the project the admin picked', async () => {
+    const site = fakeSite({
+      desks: [{ id: '7', projectKey: 'FRM', projectName: 'Ferma Race Faults' }, { id: '8', projectKey: 'OPS', projectName: 'Garage ops' }],
+      chosenKey: 'OPS',
+    });
     await runAll(site);
-    expect(site.trashed).toEqual(['FERMA']);
-    expect(site.desks).toHaveLength(1);
+    expect(site.state!.projectKey).toBe('OPS');
+    expect(Object.values(site.issues).every((b: any) => b.serviceDeskId === '8')).toBe(true);
   });
 
-  it('refuses to touch an existing FERMA project it did not create', async () => {
-    const site = fakeSite();
-    site.projects.push('FERMA');
-    await expect(runAll(site)).rejects.toThrow(/already exists and is not a JSM service project/);
-    expect(site.trashed).toEqual([]);
+  it('uses the only service project when there is one', async () => {
+    const site = fakeSite({ desks: [{ id: '9', projectKey: 'HELP', projectName: 'Help desk' }] });
+    await runAll(site);
+    expect(site.state!.projectKey).toBe('HELP');
+  });
+
+  it('asks for a project when there is none, or several and no Ferma one', async () => {
+    const none = fakeSite({ desks: [] });
+    await expect(runAll(none)).rejects.toThrow(/Create a service space/);
+    const several = fakeSite({ desks: [{ id: '1', projectKey: 'A', projectName: 'A' }, { id: '2', projectKey: 'B', projectName: 'B' }] });
+    await expect(runAll(several)).rejects.toBeInstanceOf(NeedsProjectError);
+    expect(several.state!.completed).not.toContain('project');
   });
 
   it('links cars to chassis and parts to cars by Assets object key', async () => {
@@ -152,7 +147,6 @@ describe('demo seeder', () => {
     await runAll(site);
     expect(site.objects).toHaveLength(objectCount);
     expect(Object.keys(site.issues)).toHaveLength(issueCount);
-    expect(site.desks).toHaveLength(1);
   });
 
   it('reports a clear error when Assets is missing', async () => {
