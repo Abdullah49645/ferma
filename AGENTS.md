@@ -68,7 +68,7 @@ Seeder notes (learned on the dev site):
 
 Live re-planning: the `ferma-fault-intake` trigger (avi:jira:created/updated:issue) adds new requests in the fault project as faults and resolves faults whose request is done, then re-plans at the demo time. The plan state (`plan:state`: plannedAt + locked jobs) lives in Forge storage; reloading the demo weekend clears it with choices, events and triage. The board polls every 30 s and has "Re-plan now" and "Log a test fault for car 2" (creates a real JSM request).
 
-Planned (not built yet): `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
+Planned (not built yet): Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
 
 ## Commands
 
