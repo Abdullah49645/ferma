@@ -44,6 +44,9 @@ src/
   options/
     options.ts            Options engine: current plan, borrow a cover spare, curfew exception, spare chassis, skip the session; ready time, headroom, costs and side effects with FIA articles
     applied.ts            Applied choices per car (stored in Forge storage `plan:choices`, log in `plan:log`), merged into the team plan; Jira comment text
+  assistant/
+    answers.ts            What the Rovo actions return: weekend status, car options, what-if borrow, explain a fault, find rules (pure, re-runs the scheduler)
+    answers.test.ts       Checks the answers against the demo story
   rules/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
     rules.ts              Typed loader for the rules file
@@ -74,7 +77,9 @@ Live re-planning: the `ferma-fault-intake` trigger (avi:jira:created/updated:iss
 
 Setup page: "Reset the demo to its start" (`resetDemo`, Jira admins only) regenerates the weekend with the seeded request keys, restarts the demo clock and clears choices, plan state, events and triage; requests added later stay open in Jira and are listed. `setFaultProject` (admins only) saves `settings:faultProjectKey`. The page is read-only for timetable, mechanics, templates and Assets; editing them is not built.
 
-Planned (not built yet): Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, editing setup data.
+Rovo: `rovo:agent` "Ferma" with five read-only `action` modules (`ferma-weekend-status`, `ferma-car-options`, `ferma-what-if-borrow`, `ferma-explain-fault`, `ferma-find-rules`), each a function `rovo-*` exported from `src/index.ts`. The same actions are the tools of the `rovo:mcp` module `ferma-mcp`. `app.rovo` (tag, description, keywords) is required with `rovo:mcp`. Actions return the scheduler's numbers; the agent prompt forbids computing them and cannot apply options (people apply them on the board). Rovo must be activated on the site for the agent to appear.
+
+Planned (not built yet): Forge SQL migrations, editing setup data.
 
 ## Commands
 
@@ -120,7 +125,7 @@ All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm u
 
 ## Scheduler: no LLM
 
-The scheduling path (job ordering, mechanic assignment, ready times, critical path, options and their costs) is deterministic and explainable. No LLM call anywhere in it. The same inputs always give the same plan, and every scheduled job records why it sits where it does (waiting for a mechanic, a spare, a preceding job, or a curfew window). Rovo may read the plan and call actions, but never computes it.
+The scheduling path (job ordering, mechanic assignment, ready times, critical path, options and their costs) is deterministic and explainable. No LLM call anywhere in it. The same inputs always give the same plan, and every scheduled job records why it sits where it does (waiting for a mechanic, a spare, a preceding job, or a curfew window). Rovo may read the plan and call actions (`src/assistant/answers.ts`), but never computes it.
 
 How it works (`src/scheduler/schedule.ts`): serial list scheduling. The eligible job with the longest remaining chain goes next (ties: severity, logged time, id). It starts at the earliest time when its predecessors are done, its spare is at the car, enough mechanics with the skill are free for the whole job (own crew first, then shared) and it overlaps no Restricted Period not covered by an exception. Jobs are not split. Spares: earliest-available free part of the type; another car's cover only through `spareAssignments`. A job that can't be placed goes to `unscheduled` with a reason and the car's headroom is null. The plan is made at `plannedAt` (the demo clock's start, or the last re-plan) so it does not drift as the clock runs; started jobs are locked on re-plan.
 

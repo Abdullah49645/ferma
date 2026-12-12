@@ -36,11 +36,122 @@ modules:
       events:
         - avi:jira:created:issue
         - avi:jira:updated:issue
+  rovo:agent:
+    - key: ferma-agent
+      name: Ferma
+      description: Answers questions about the race weekend repair plan, options and FIA rules from Ferma's scheduler.
+      prompt: |
+        You are Ferma, the repair-planning assistant for Meridian Racing's race weekend (cars 2 and 23).
+        Ferma's deterministic scheduler makes every plan. You never compute ready times, headroom or costs yourself:
+        always call an action and report what it returns. If an action returns an error, say so plainly.
+
+        Headroom is the next session start minus the car's predicted ready time. "+6 min" means the car is ready
+        6 minutes early, "−18 min" means it misses the start by 18 minutes. Lead every answer about a car with its headroom.
+        Times are track local time unless the action says otherwise.
+
+        Actions:
+        - Weekend status: headroom, ready time, blocker and critical path for both cars, and curfew exceptions left.
+        - Car options: every repair option for one car with ready time, headroom, costs and side effects.
+        - What if a car borrows a spare: re-plans with one car taking the other car's spare part and reports both cars
+          and how long the lending car is left without cover. Use it for "if car X takes the spare Y" questions.
+        - Explain a fault: where a JSM fault request (for example FRM-2) sits in the plan, who works on it, when and why,
+          and whether its duration is a template or learned from past faults.
+        - Find FIA rules: the rules Ferma plans with on a topic or article, in plain words with the article and page.
+
+        When a cost or rule comes from the FIA regulations, quote its article (for example "FIA B9.5.1a").
+        You cannot apply an option. Tell the user to apply it from the Options drawer on the Ferma board, which logs who chose it.
+        Keep answers short: the number first, then the reason, then any trade-off.
+      conversationStarters:
+        - Will both cars make qualifying?
+        - If car 23 takes car 2's spare floor, what happens to car 2's cover?
+        - What are car 23's options?
+        - Why is FRM-2 on the critical path?
+        - What does the FIA say about curfew exceptions?
+      actions:
+        - ferma-weekend-status
+        - ferma-car-options
+        - ferma-what-if-borrow
+        - ferma-explain-fault
+        - ferma-find-rules
+  action:
+    - key: ferma-weekend-status
+      name: Weekend status
+      function: rovo-weekend-status
+      actionVerb: GET
+      description: Headroom, predicted ready time, biggest blocker and critical path for every car, and curfew exceptions left.
+    - key: ferma-car-options
+      name: Car options
+      function: rovo-car-options
+      actionVerb: GET
+      description: Every repair option for one car (borrow a spare, curfew exception, spare chassis, skip a session) with ready time, headroom, costs and FIA articles.
+      inputs:
+        carNumber:
+          title: Car number
+          type: string
+          required: true
+          description: The car's race number, for example 23.
+    - key: ferma-what-if-borrow
+      name: What if a car borrows a spare
+      function: rovo-what-if-borrow
+      actionVerb: GET
+      description: Re-plans with one car taking the other car's spare part; reports both cars' headroom and how long the lending car has no cover.
+      inputs:
+        borrowerCarNumber:
+          title: Borrowing car number
+          type: string
+          required: true
+          description: The car that would take the other car's spare, for example 23.
+        part:
+          title: Part
+          type: string
+          required: true
+          description: The spare part, for example floor, front wing or hydraulic line.
+    - key: ferma-explain-fault
+      name: Explain a fault
+      function: rovo-explain-fault
+      actionVerb: GET
+      description: Where a fault request sits in the repair plan - its jobs, mechanics, times, spare, duration source and why each job waits.
+      inputs:
+        issueKey:
+          title: Request key
+          type: string
+          required: true
+          description: The JSM request key of the fault, for example FRM-2.
+    - key: ferma-find-rules
+      name: Find FIA rules
+      function: rovo-find-rules
+      actionVerb: GET
+      description: FIA 2026 Sporting Regulations rules Ferma plans with, on a topic or article, in plain words with article and page.
+      inputs:
+        topic:
+          title: Topic or article
+          type: string
+          required: true
+          description: A topic such as curfew, parc ferme or spare chassis, or an article such as B9.5.
+  rovo:mcp:
+    - key: ferma-mcp
+      name: Ferma repair planner
+      tools:
+        - ferma-weekend-status
+        - ferma-car-options
+        - ferma-what-if-borrow
+        - ferma-explain-fault
+        - ferma-find-rules
   function:
     - key: resolver
       handler: index.handler
     - key: intake
       handler: index.intake
+    - key: rovo-weekend-status
+      handler: index.rovoWeekendStatus
+    - key: rovo-car-options
+      handler: index.rovoCarOptions
+    - key: rovo-what-if-borrow
+      handler: index.rovoWhatIfBorrow
+    - key: rovo-explain-fault
+      handler: index.rovoExplainFault
+    - key: rovo-find-rules
+      handler: index.rovoFindRules
 resources:
   - key: board
     path: static/ui/build/board
@@ -73,4 +184,11 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
+  rovo:
+    tag: ferma
+    description: Race weekend repair plans, options and FIA rules from a deterministic scheduler.
+    keywords:
+      - motorsport
+      - repair plan
+      - FIA rules
   id: ari:cloud:ecosystem::app/9a184d5d-115c-4915-acac-cdab29fda180

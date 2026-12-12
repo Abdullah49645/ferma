@@ -4,6 +4,7 @@ import { enc, forgeClient } from './atlassian/client';
 import type { DemoWeekend } from './domain/types';
 import { curfewExceptionsFor, summarizeRules } from './rules/rules';
 import { buildRulesView } from './rules/rulesView';
+import { carOptions, explainFault, findRules, weekendStatus, whatIfBorrow, type Ctx } from './assistant/answers';
 import { curfewWindows } from './scheduler/curfew';
 import { describeEstimate, learnDurations, MIN_SAMPLES, PLAN_PERCENTILE } from './scheduler/learned';
 import { generateDemoWeekend } from './demo/generateWeekend';
@@ -330,3 +331,33 @@ export async function intake(event: { issue?: { key?: string }; eventType?: stri
     console.error(`intake ${kind} ${key} failed`, e);
   }
 }
+
+/*
+ * Rovo actions (also served as tools by the rovo:mcp module). Each one loads the stored weekend and returns
+ * what the deterministic scheduler says; Rovo only phrases it. Errors come back as text the agent can relay.
+ */
+type ActionPayload = Record<string, unknown>;
+
+async function answer(fn: (ctx: Ctx) => unknown): Promise<unknown> {
+  try {
+    const { w, choices, state } = await loadContext();
+    if (!w) return { error: 'The demo weekend is not loaded yet. An admin can load it from Ferma setup (Jira admin, Apps).' };
+    return fn({ w, choices, state });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+const str = (p: ActionPayload, k: string) => String(p[k] ?? '').trim();
+
+export const rovoWeekendStatus = async () => answer((ctx) => weekendStatus(ctx));
+export const rovoCarOptions = async (p: ActionPayload) => answer((ctx) => carOptions(ctx, str(p, 'carNumber')));
+export const rovoWhatIfBorrow = async (p: ActionPayload) => answer((ctx) => whatIfBorrow(ctx, str(p, 'borrowerCarNumber'), str(p, 'part')));
+export const rovoExplainFault = async (p: ActionPayload) => answer((ctx) => explainFault(ctx, str(p, 'issueKey')));
+export const rovoFindRules = async (p: ActionPayload) => {
+  try {
+    return findRules(str(p, 'topic'));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+};
