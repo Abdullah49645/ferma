@@ -6,6 +6,7 @@ import { useInvoke } from '../shared/useStatus';
 
 interface FaultContext {
   issueKey: string | null;
+  fault: { carId: string; severity: string; summary: string; faultTypeId: string } | null;
   rules: { version: string };
 }
 
@@ -21,7 +22,11 @@ function FaultPanel() {
   return (
     <Box padding="space.100">
       <Stack space="space.100">
-        <Text weight="bold">{ctx.data.issueKey ?? 'Fault'} is not in a plan yet.</Text>
+        <Text weight="bold">
+          {ctx.data.fault
+            ? `${ctx.data.fault.carId.replace('car-', 'Car ')} · ${ctx.data.fault.severity} · waiting for the scheduler`
+            : `${ctx.data.issueKey ?? 'This request'} is not a Ferma fault.`}
+        </Text>
         <Text color="color.text.subtle">Rules file v{ctx.data.rules.version}</Text>
       </Stack>
     </Box>

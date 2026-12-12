@@ -1,48 +1,181 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { invoke } from '@forge/bridge';
+import Button from '@atlaskit/button/new';
+import EmptyState from '@atlaskit/empty-state';
 import Heading from '@atlaskit/heading';
+import Lozenge from '@atlaskit/lozenge';
+import ProgressBar from '@atlaskit/progress-bar';
+import SectionMessage, { SectionMessageAction } from '@atlaskit/section-message';
 import Spinner from '@atlaskit/spinner';
-import { Box, Inline, Stack, Text } from '@atlaskit/primitives';
-import { token } from '@atlaskit/tokens';
+import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives';
 import { enableJiraTheme } from '../shared/theme';
-import { HeadroomChip } from '../shared/Headroom';
 import { useInvoke } from '../shared/useStatus';
 
 interface Status {
-  app: string;
-  serverTime: string;
-  rules: { version: string; sourceTitle: string; sourceIssue: number; openAmbiguities: number };
+  rules: { version: string; sourceTitle: string; sourceIssue: number };
+  seed: { completed: number; total: number; done: boolean; lastError: string | null };
+}
+
+interface StepResult {
+  done: boolean;
+  completed: number;
+  total: number;
+  message: string;
+}
+
+interface WeekendSummary {
+  event: { name: string; trackTimeZone: string; homeTimeZone: string; sessions: { id: string; start: string; end: string }[] };
+  team: string;
+  demoNow: string;
+  cars: { id: string; number: number; chassis: string; openFaults: number }[];
+  inbox: { id: string; issueKey: string | null; carNumber?: number; summary: string; severity: string; loggedAt: string }[];
+}
+
+const tabular = { fontVariantNumeric: 'tabular-nums' } as const;
+
+const trackTime = (iso: string, tz: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(new Date(iso));
+
+function countdown(fromIso: string, toIso: string): string {
+  const mins = Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60_000);
+  if (mins <= 0) return 'now';
+  const h = Math.floor(mins / 60);
+  return h > 0 ? `${h}h ${String(mins % 60).padStart(2, '0')}m` : `${mins} min`;
+}
+
+const cardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  boxShadow: 'elevation.shadow.raised',
+  borderRadius: 'radius.large',
+  padding: 'space.200',
+  minWidth: '260px',
+});
+
+/** Install-incomplete state: one click seeds Assets, JSM and storage with the demo weekend. */
+function SetupDemo({ status, onDone }: { status: Status; onDone: () => void }) {
+  const [progress, setProgress] = useState({ completed: status.seed.completed, total: status.seed.total, message: '' });
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(status.seed.lastError);
+
+  async function run() {
+    setRunning(true);
+    setError(null);
+    try {
+      for (;;) {
+        const r = (await invoke<StepResult>('seedStep')) as StepResult;
+        setProgress({ completed: r.completed, total: r.total, message: r.message });
+        if (r.done) break;
+      }
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <Stack space="space.300" alignInline="center">
+      <EmptyState
+        header="Load the demo weekend"
+        description="Creates a Ferma Assets schema (cars, chassis, parts, spares) and a Ferma Faults service project, then loads Meridian Racing mid-FP3 at the Valmont Grand Prix. Safe to run again."
+        primaryAction={
+          <Button appearance="primary" isLoading={running} onClick={run}>
+            {status.seed.completed > 0 && !status.seed.done ? 'Resume loading' : 'Load demo weekend'}
+          </Button>
+        }
+      />
+      {(running || progress.completed > 0) && (
+        <Box xcss={xcss({ width: '420px' })}>
+          <Stack space="space.100">
+            <ProgressBar value={progress.completed / progress.total} ariaLabel="Loading demo weekend" />
+            <Text color="color.text.subtle">
+              <span style={tabular}>
+                Step {progress.completed} of {progress.total}
+              </span>
+              {progress.message ? ` · ${progress.message}` : ''}
+            </Text>
+          </Stack>
+        </Box>
+      )}
+      {error && (
+        <Box xcss={xcss({ maxWidth: '640px' })}>
+          <SectionMessage appearance="error" title="Loading stopped" actions={[<SectionMessageAction key="retry" onClick={run}>Retry</SectionMessageAction>]}>
+            <Text>{error}</Text>
+          </SectionMessage>
+        </Box>
+      )}
+    </Stack>
+  );
+}
+
+function WeekendBoard({ w }: { w: WeekendSummary }) {
+  const tz = w.event.trackTimeZone;
+  const running = w.event.sessions.find((s) => s.start <= w.demoNow && w.demoNow < s.end);
+  const next = w.event.sessions.find((s) => s.start > w.demoNow);
+  return (
+    <Stack space="space.300">
+      <Inline space="space.300" alignBlock="center" shouldWrap>
+        <Heading size="large">{w.event.name}</Heading>
+        {running && <Lozenge appearance="inprogress">{running.id} running</Lozenge>}
+        {next && (
+          <Text>
+            Next: <strong>{next.id}</strong> at <span style={tabular} title={trackTime(next.start, w.event.homeTimeZone) + ' home time'}>{trackTime(next.start, tz)}</span>{' '}
+            · starts in <span style={tabular}>{countdown(w.demoNow, next.start)}</span>
+          </Text>
+        )}
+      </Inline>
+      <Inline space="space.200" shouldWrap>
+        {w.cars.map((c) => (
+          <Box key={c.id} xcss={cardStyle}>
+            <Stack space="space.100">
+              <Heading size="medium">Car {c.number}</Heading>
+              <Text color="color.text.subtle">Chassis {c.chassis}</Text>
+              <Text>
+                <span style={tabular}>{c.openFaults}</span> open {c.openFaults === 1 ? 'fault' : 'faults'}
+              </Text>
+              <Text color="color.text.subtlest">Headroom appears once the scheduler is in.</Text>
+            </Stack>
+          </Box>
+        ))}
+      </Inline>
+      <Stack space="space.100">
+        <Heading size="small">Fault inbox</Heading>
+        {w.inbox.length === 0 && <Text>Both cars clear.</Text>}
+        {w.inbox.map((f) => (
+          <Inline key={f.id} space="space.150" alignBlock="center">
+            <span style={tabular}>{trackTime(f.loggedAt, tz)}</span>
+            <Lozenge appearance={f.severity === 'critical' ? 'removed' : f.severity === 'major' ? 'moved' : 'default'}>{f.severity}</Lozenge>
+            <Text weight="bold">Car {f.carNumber}</Text>
+            <Text>{f.summary}</Text>
+            {f.issueKey && <Text color="color.text.subtlest">{f.issueKey}</Text>}
+          </Inline>
+        ))}
+      </Stack>
+    </Stack>
+  );
 }
 
 function Board() {
-  const status = useInvoke<Status>('getStatus');
+  const [reload, setReload] = useState(0);
+  const status = useInvoke<Status>('getStatus', reload);
+  const [weekend, setWeekend] = useState<WeekendSummary | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (status.state === 'ready' && status.data.seed.done) invoke<WeekendSummary | null>('getWeekendSummary').then((w) => setWeekend(w as WeekendSummary | null));
+  }, [status]);
+
   return (
     <Box padding="space.300" backgroundColor="elevation.surface">
-      <Stack space="space.200">
-        <Heading size="large">Ferma · Weekend Board</Heading>
-        {status.state === 'loading' && <Spinner label="Loading plan" />}
-        {status.state === 'error' && (
-          <Text color="color.text.danger">
-            Couldn't load the plan. <button onClick={status.retry}>Retry</button>
-          </Text>
-        )}
-        {status.state === 'ready' && (
-          <Stack space="space.100">
-            <Inline space="space.100" alignBlock="center">
-              <Text>Headroom preview:</Text>
-              <HeadroomChip minutes={6} />
-              <HeadroomChip minutes={4} />
-              <HeadroomChip minutes={-18} />
-            </Inline>
-            <Text>
-              Rules file v{status.data.rules.version} · {status.data.rules.sourceTitle}, Issue{' '}
-              {status.data.rules.sourceIssue}
-            </Text>
-            <span style={{ color: token('color.text.subtlest'), fontVariantNumeric: 'tabular-nums' }}>
-              Backend reached at {status.data.serverTime}
-            </span>
-          </Stack>
-        )}
-      </Stack>
+      {status.state === 'loading' && <Spinner label="Loading Ferma" />}
+      {status.state === 'error' && (
+        <SectionMessage appearance="error" title="Couldn't reach Ferma" actions={[<SectionMessageAction key="retry" onClick={status.retry}>Retry</SectionMessageAction>]}>
+          <Text>{status.message}</Text>
+        </SectionMessage>
+      )}
+      {status.state === 'ready' && !status.data.seed.done && <SetupDemo status={status.data} onDone={() => setReload((n) => n + 1)} />}
+      {status.state === 'ready' && status.data.seed.done && (weekend ? <WeekendBoard w={weekend} /> : <Spinner label="Loading weekend" />)}
     </Box>
   );
 }

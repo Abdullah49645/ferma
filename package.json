@@ -5,7 +5,9 @@
   "description": "Race-weekend repair scheduling for Jira Service Management, inside FIA curfew and parc fermé rules.",
   "license": "MIT",
   "author": "Abdullah Bin Saad",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "postinstall": "npm --prefix static/ui install",
     "build": "npm --prefix static/ui run build",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@forge/api": "latest",
+    "@forge/kvs": "^2.1.4",
     "@forge/resolver": "latest"
   },
   "devDependencies": {

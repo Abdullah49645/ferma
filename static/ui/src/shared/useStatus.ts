@@ -6,7 +6,7 @@ export type Loadable<T> =
   | { state: 'error'; message: string; retry: () => void }
   | { state: 'ready'; data: T };
 
-export function useInvoke<T>(fn: string): Loadable<T> {
+export function useInvoke<T>(fn: string, reloadKey: unknown = 0): Loadable<T> {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Loadable<T>>({ state: 'loading' });
   useEffect(() => {
@@ -20,6 +20,6 @@ export function useInvoke<T>(fn: string): Loadable<T> {
     return () => {
       live = false;
     };
-  }, [fn, attempt]);
+  }, [fn, attempt, reloadKey]);
   return result;
 }

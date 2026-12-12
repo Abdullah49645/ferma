@@ -25,6 +25,12 @@ src/
     meridian.ts           Master data for the fictional demo team (part types, mechanics, fault types and job templates)
     generateWeekend.ts    Deterministic demo weekend (seeded): timetable, spares, Friday faults, live FP3 crash, history
     rng.ts                Seeded PRNG
+  atlassian/
+    client.ts             Product REST client (asApp / asUser) with ApiError
+  seed/
+    assetsModel.ts        Assets schema Ferma creates: Chassis, Car, Part Type, Part (+ "Ferma ID" for idempotency)
+    seedDemo.ts           "Load demo weekend": short idempotent steps (Assets schema, types, objects, JSM project, requests, storage)
+    seedDemo.test.ts      Runs the seeder against an in-memory fake of the Assets and JSM APIs
   rules/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
     rules.ts              Typed loader for the rules file
@@ -39,7 +45,15 @@ static/ui/                Custom UI (React + Vite + TypeScript), one project, tw
 
 Where data lives: cars, chassis, parts and spares in Assets; faults as JSM requests; templates, mechanics, timetable, plans and duration history in Forge SQL; settings in Forge storage.
 
-Planned (not built yet): Assets/JSM provisioning for the demo seeder, `src/scheduler/` (deterministic scheduler), `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
+Seeder notes (learned on the dev site):
+- Assets is called through `requestJira` at `/jsm/assets/workspace/{workspaceId}/v1/...`; workspace id from `/rest/servicedeskapi/assets/workspace`.
+- Attribute codes: type 0 with defaultTypeId (0 Text, 1 Integer, 6 DateTime, 10 Select); type 1 = reference (typeValue = target object type id, additionalValue = reference type id).
+- Object type descriptions are limited to 70 characters.
+- `icon/global` and `config/referencetype` return 401 for the app; the seeder falls back to icons and reference types used by existing schemas.
+- Creating a JSM project via `POST /rest/api/3/project` failed on the dev site: the templates tried don't exist there, and one produced a service_desk project with no service desk. Open question, see the brief's day 2 notes.
+- Fault requests carry an indexed `ferma` issue property (manifest `jira:entityProperty`) so the seeder can find them again.
+
+Planned (not built yet): `src/scheduler/` (deterministic scheduler), `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
 
 ## Commands
 
