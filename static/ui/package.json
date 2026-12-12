@@ -24,6 +24,7 @@
     "@atlaskit/select": "^23.3.9",
     "@atlaskit/spinner": "latest",
     "@atlaskit/tokens": "latest",
+    "@atlaskit/tooltip": "^24.4.8",
     "@forge/bridge": "latest",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

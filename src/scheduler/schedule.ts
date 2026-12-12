@@ -66,6 +66,49 @@ export function schedule(input: ScheduleInput, options: ScheduleOptions = {}): P
   const failed = new Set<string>();
   const remaining = new Set(jobs.map((j) => j.id));
 
+  // Jobs that already started keep their slot; everything else is planned around them.
+  for (const job of order) {
+    const lock = options.locked?.[job.id];
+    if (!lock) continue;
+    const s = Date.parse(lock.start);
+    const e = Date.parse(lock.end);
+    const part = lock.partId ? input.parts.find((p) => p.id === lock.partId) ?? null : null;
+    if (part) usedParts.add(part.id);
+    for (const m of lock.mechanicIds) busy.get(m)?.push({ start: s, end: e, jobId: job.id });
+    const t = job.template;
+    remaining.delete(job.id);
+    placed.set(job.id, {
+      id: job.id,
+      faultId: job.fault.id,
+      issueKey: job.fault.issueKey,
+      carId: job.fault.carId,
+      faultTypeId: job.fault.faultTypeId,
+      jobKey: t.key,
+      name: t.name,
+      skill: t.skill,
+      crew: t.crew,
+      durationMin: mins(e - s),
+      start: lock.start,
+      end: lock.end,
+      mechanicIds: lock.mechanicIds,
+      spare: part && {
+        partId: part.id,
+        serial: part.serial,
+        location: part.location,
+        availableAt: part.availableAt,
+        borrowedFromCarId: part.coverForCarId && part.coverForCarId !== job.fault.carId ? part.coverForCarId : null,
+      },
+      predecessors: job.preds,
+      waits: [],
+      critical: false,
+      explanation: e <= now ? `Done at ${hhmm(lock.end, tz)}.` : `In progress since ${hhmm(lock.start, tz)}, done ${hhmm(lock.end, tz)}.`,
+      parcFerme: t.parcFerme,
+      locked: true,
+      s,
+      e,
+    });
+  }
+
   while (remaining.size) {
     const eligible = [...remaining].map((id) => byId.get(id)!).filter((j) => j.preds.every((p) => placed.has(p) || failed.has(p)));
     eligible.sort(comparePriority);
@@ -169,6 +212,7 @@ export function schedule(input: ScheduleInput, options: ScheduleOptions = {}): P
       critical: false,
       explanation: explain(binding, start, now, tz, byId),
       parcFerme: t.parcFerme,
+      locked: false,
       s: start,
       e: end,
     });

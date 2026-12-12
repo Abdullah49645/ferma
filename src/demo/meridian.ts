@@ -48,6 +48,7 @@ const notInB2 = { kind: 'not_permitted' as const };
 export const FAULT_TYPES: FaultType[] = [
   {
     id: 'ft-floor',
+    keywords: ['floor', 'plank', 'skid block'],
     name: 'Floor damage',
     partTypeId: 'pt-floor',
     jobs: [
@@ -58,6 +59,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-rear-susp',
+    keywords: ['suspension', 'wishbone', 'wishbones', 'upright', 'pushrod', 'pullrod'],
     name: 'Rear suspension damage',
     partTypeId: 'pt-rear-susp-kit',
     jobs: [
@@ -68,6 +70,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-front-wing',
+    keywords: ['front wing', 'endplate', 'nose'],
     name: 'Front wing damage',
     partTypeId: 'pt-front-wing',
     jobs: [
@@ -76,6 +79,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-gbx-check',
+    keywords: ['gearbox', 'transmission', 'gear selection'],
     name: 'Gearbox check after impact',
     partTypeId: 'pt-gearbox',
     jobs: [
@@ -84,6 +88,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-rear-wing',
+    keywords: ['rear wing', 'drs', 'beam wing'],
     name: 'Rear wing damage',
     partTypeId: 'pt-rear-wing',
     jobs: [
@@ -92,6 +97,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-brake-duct',
+    keywords: ['brake duct', 'brake cooling', 'duct'],
     name: 'Brake duct blockage or damage',
     partTypeId: 'pt-brake-duct',
     jobs: [
@@ -100,6 +106,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-sensor-lens',
+    keywords: ['sensor', 'lens', 'ride-height'],
     name: 'Sensor lens damaged',
     partTypeId: 'pt-sensor-lens',
     jobs: [
@@ -108,6 +115,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-loom',
+    keywords: ['loom', 'wiring', 'connector', 'harness'],
     name: 'Wiring loom fault',
     partTypeId: 'pt-loom',
     jobs: [
@@ -116,6 +124,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-hyd-leak',
+    keywords: ['hydraulic', 'leak', 'hydraulics'],
     name: 'Hydraulic leak',
     partTypeId: 'pt-hyd-line',
     jobs: [
@@ -126,6 +135,7 @@ export const FAULT_TYPES: FaultType[] = [
   },
   {
     id: 'ft-sidepod',
+    keywords: ['sidepod', 'bodywork panel'],
     name: 'Sidepod bodywork damage',
     partTypeId: 'pt-sidepod',
     jobs: [

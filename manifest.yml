@@ -23,9 +23,17 @@ modules:
           type: string
         - path: severity
           type: string
+  trigger:
+    - key: ferma-fault-intake
+      function: intake
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
   function:
     - key: resolver
       handler: index.handler
+    - key: intake
+      handler: index.intake
 resources:
   - key: board
     path: static/ui/build/board

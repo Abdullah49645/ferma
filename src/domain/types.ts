@@ -111,6 +111,8 @@ export interface FaultType {
   name: string;
   partTypeId: string;
   jobs: JobTemplate[];
+  /** Words that identify this fault type in a free-text request (matched whole-word, case-insensitive). */
+  keywords?: string[];
 }
 
 export type Severity = 'critical' | 'major' | 'minor';

@@ -40,6 +40,8 @@ export interface ScheduledJob {
   /** One line, track local time: why the job sits where it does. */
   explanation: string;
   parcFerme: ParcFermeClass;
+  /** True when the job had already started and kept its slot from an earlier plan. */
+  locked: boolean;
 }
 
 export interface UnscheduledJob {
@@ -79,4 +81,13 @@ export interface ScheduleOptions {
   curfewExceptions?: CurfewPeriodId[];
   /** Duration per "<faultTypeId>/<jobKey>", replacing the template estimate (learned durations). */
   durations?: Record<string, Minutes>;
+  /** Jobs that already started under an earlier plan: they keep their slot, crew and spare when re-planning. */
+  locked?: Record<string, LockedJob>;
+}
+
+export interface LockedJob {
+  start: IsoTime;
+  end: IsoTime;
+  mechanicIds: string[];
+  partId: string | null;
 }

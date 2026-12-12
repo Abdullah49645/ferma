@@ -2,20 +2,12 @@ import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import { enc, forgeClient } from './atlassian/client';
 import type { DemoWeekend } from './domain/types';
-import { summarizeRules } from './rules/rules';
-import { appliedComment, mergeChoices, optionsFor, type AppliedChoice, type Choices } from './options/applied';
-import { schedule } from './scheduler/schedule';
-import type { Plan } from './scheduler/types';
+import { curfewExceptionsFor, summarizeRules } from './rules/rules';
+import { appliedComment, optionsFor, teamPlan, type AppliedChoice, type Choices } from './options/applied';
+import { demoNowOf, handleIssueEvent, KEYS, loadContext, replan, type DemoClock, type PlanEvent, type TriageItem } from './live';
 import { chooseFaultProject, listServiceProjects, NeedsProjectError, runSeedStep, STEPS, type SeedState } from './seed/seedDemo';
 
-const KEYS = { seed: 'seed:state', weekend: 'demo:weekend', clock: 'demo:clock', faultProject: 'settings:faultProjectKey', choices: 'plan:choices', log: 'plan:log' } as const;
 
-interface DemoClock {
-  /** Demo time at the moment the demo was loaded. */
-  demoStart: string;
-  /** Real time at that moment. */
-  realStart: string;
-}
 
 const resolver = new Resolver();
 
@@ -55,6 +47,8 @@ resolver.define('seedStep', async ({ payload, context }) => {
       saveWeekend: async (w) => {
         await kvs.set(KEYS.weekend, w);
         await kvs.set<DemoClock>(KEYS.clock, { demoStart: w.now, realStart: new Date().toISOString() });
+        // A fresh weekend starts from its own plan: forget earlier choices, re-plans and triage.
+        await Promise.all([KEYS.choices, KEYS.planState, KEYS.events, KEYS.triage].map((k) => kvs.delete(k)));
       },
     });
   } catch (e) {
@@ -64,27 +58,18 @@ resolver.define('seedStep', async ({ payload, context }) => {
   }
 });
 
-/**
- * The current plan, with every applied option in force. Until live re-planning lands it is made at the
- * moment the demo faults came in (the demo clock's start), so it does not drift as the clock runs.
- */
-const planFor = (w: DemoWeekend, choices: Choices): Plan => schedule({ ...w, now: w.now }, mergeChoices(choices));
-
-const demoNowOf = (clock: DemoClock) => new Date(Date.parse(clock.demoStart) + (Date.now() - Date.parse(clock.realStart))).toISOString();
-
 resolver.define('getWeekendSummary', async () => {
-  const w = await kvs.get<DemoWeekend>(KEYS.weekend);
-  const clock = await kvs.get<DemoClock>(KEYS.clock);
+  const { w, clock, choices, state } = await loadContext();
   if (!w || !clock) return null;
   const demoNow = demoNowOf(clock);
-  const choices = (await kvs.get<Choices>(KEYS.choices)) ?? {};
-  const plan = planFor(w, choices);
+  const plan = teamPlan(w, choices, state);
+  const [events, triage] = await Promise.all([kvs.get<PlanEvent[]>(KEYS.events), kvs.get<TriageItem[]>(KEYS.triage)]);
   // A chosen spare chassis or skipped session changes the target, not the jobs: report that option's numbers.
   const carView = (carId: string) => {
     const base = plan.cars.find((p) => p.carId === carId) ?? null;
     const choice = choices[carId];
     if (!base || !choice || (choice.kind !== 'spare_chassis' && choice.kind !== 'skip_session')) return base;
-    const o = optionsFor(w, choices, carId).find((x) => x.id === choice.optionId);
+    const o = optionsFor(w, choices, carId, state).find((x) => x.id === choice.optionId);
     return o ? { ...base, readyAt: o.readyAt ?? base.readyAt, headroomMin: o.headroomMin, nextSession: o.target && { id: o.target.id, start: o.target.start }, blocker: o.title } : base;
   };
   return {
@@ -104,16 +89,66 @@ resolver.define('getWeekendSummary', async () => {
       .filter((f) => f.status === 'open')
       .sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
       .map((f) => ({ id: f.id, issueKey: f.issueKey, carNumber: w.cars.find((c) => c.id === f.carId)?.number, summary: f.summary, severity: f.severity, loggedAt: f.loggedAt })),
+    timeline: {
+      jobs: plan.jobs.map((j) => ({
+        id: j.id,
+        carId: j.carId,
+        issueKey: j.issueKey,
+        name: j.name,
+        start: j.start,
+        end: j.end,
+        mechanicIds: j.mechanicIds,
+        critical: j.critical,
+        explanation: j.explanation,
+        spare: j.spare ? `${j.spare.serial}${j.spare.borrowedFromCarId ? ' (borrowed)' : ''}` : null,
+      })),
+      unscheduled: plan.unscheduled,
+      mechanics: w.mechanics.map((m) => ({ id: m.id, name: m.name, carId: m.carId, skills: m.skills })),
+      curfewWindows: plan.curfewWindows,
+    },
+    curfewExceptions: (['RP1', 'RP2', 'RP3'] as const).map((id) => ({
+      id,
+      allowed: curfewExceptionsFor(w.event.season)[id],
+      left: curfewExceptionsFor(w.event.season)[id] - w.team.curfewExceptionsUsed[id],
+    })),
+    events: events ?? [],
+    triage: (triage ?? []).filter((t) => !w.faults.some((f) => f.issueKey === t.issueKey)),
     expected: w.expectedDemoOutcome,
   };
 });
 
+/** Re-plans now: started jobs keep their slot, the rest moves to the earliest feasible time. */
+resolver.define('replanNow', async () => {
+  await replan('Re-planned on request');
+  return { ok: true };
+});
+
+/**
+ * Demo helper: logs a new fault for car 2 in the fault project, as a real JSM request. The issue-created
+ * trigger picks it up too; handling it here as well makes the board update without waiting for the event.
+ */
+resolver.define('logDemoFault', async () => {
+  const seed = await kvs.get<SeedState>(KEYS.seed);
+  if (!seed?.serviceDeskId || !seed.requestTypeId) throw new Error('Load the demo weekend first.');
+  const body = {
+    serviceDeskId: seed.serviceDeskId,
+    requestTypeId: seed.requestTypeId,
+    requestFieldValues: {
+      summary: 'Car 2: Hydraulic weep at rear line union after FP3',
+      description: ['Mechanic spotted fluid at the rear hydraulic line union during the post-session check.', '', 'Car: 2', 'Fault type: Hydraulic leak', 'Severity: major', 'Cause: failure'].join('\n'),
+    },
+  };
+  const created = await forgeClient('user').request<{ issueKey: string }>('POST', '/rest/servicedeskapi/request', body);
+  const result = await handleIssueEvent(created.issueKey, 'created');
+  return { issueKey: created.issueKey, result };
+});
+
 resolver.define('getFaultContext', async ({ context }) => {
   const issue = (context.extension as { issue?: { key?: string } } | undefined)?.issue;
-  const w = await kvs.get<DemoWeekend>(KEYS.weekend);
+  const { w, choices, state } = await loadContext();
   const fault = w?.faults.find((f) => f.issueKey === issue?.key) ?? null;
   if (!w || !fault) return { issueKey: issue?.key ?? null, fault, rules: summarizeRules() };
-  const plan = planFor(w, (await kvs.get<Choices>(KEYS.choices)) ?? {});
+  const plan = teamPlan(w, choices, state);
   const car = w.cars.find((c) => c.id === fault.carId)!;
   const carPlan = plan.cars.find((c) => c.carId === fault.carId)!;
   const name = (id: string) => w.mechanics.find((m) => m.id === id)?.name ?? id;
@@ -134,10 +169,9 @@ resolver.define('getFaultContext', async ({ context }) => {
 /** Repair options for a car: ready time, headroom, costs and side effects, from the deterministic engine. */
 resolver.define('getOptions', async ({ payload }) => {
   const { carId } = payload as { carId: string };
-  const w = await kvs.get<DemoWeekend>(KEYS.weekend);
+  const { w, choices, state } = await loadContext();
   if (!w) return null;
-  const choices = (await kvs.get<Choices>(KEYS.choices)) ?? {};
-  return { carId, carNumber: w.cars.find((c) => c.id === carId)?.number, trackTimeZone: w.event.trackTimeZone, options: optionsFor(w, choices, carId) };
+  return { carId, carNumber: w.cars.find((c) => c.id === carId)?.number, trackTimeZone: w.event.trackTimeZone, options: optionsFor(w, choices, carId, state) };
 });
 
 /**
@@ -146,11 +180,9 @@ resolver.define('getOptions', async ({ payload }) => {
  */
 resolver.define('applyOption', async ({ payload, context }) => {
   const { carId, optionId } = payload as { carId: string; optionId: string };
-  const w = await kvs.get<DemoWeekend>(KEYS.weekend);
-  const clock = await kvs.get<DemoClock>(KEYS.clock);
+  const { w, clock, choices, state } = await loadContext();
   if (!w || !clock) throw new Error('Load the demo weekend first.');
-  const choices = (await kvs.get<Choices>(KEYS.choices)) ?? {};
-  const option = optionsFor(w, choices, carId).find((o) => o.id === optionId);
+  const option = optionsFor(w, choices, carId, state).find((o) => o.id === optionId);
   if (!option) throw new Error('That option is no longer available. Reload the options.');
   if (!option.available) throw new Error(option.unavailableReason ?? 'That option is not available.');
 
@@ -191,3 +223,15 @@ resolver.define('applyOption', async ({ payload, context }) => {
 });
 
 export const handler = resolver.getDefinitions();
+
+/** Forge trigger: Jira issue created or updated. */
+export async function intake(event: { issue?: { key?: string }; eventType?: string }) {
+  const key = event.issue?.key;
+  if (!key) return;
+  const kind = event.eventType?.includes('created') ? 'created' : 'updated';
+  try {
+    console.log(`intake ${kind} ${key}: ${await handleIssueEvent(key, kind)}`);
+  } catch (e) {
+    console.error(`intake ${kind} ${key} failed`, e);
+  }
+}

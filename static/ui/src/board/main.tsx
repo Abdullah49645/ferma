@@ -15,6 +15,7 @@ import { enableJiraTheme } from '../shared/theme';
 import { useInvoke } from '../shared/useStatus';
 import { HeadroomChip } from '../shared/Headroom';
 import { OptionsDrawer, type ApplyResult } from './OptionsDrawer';
+import { Timeline, type TimelineData } from './Timeline';
 import { AutoDismissFlag, FlagGroup } from '@atlaskit/flag';
 
 interface Status {
@@ -48,6 +49,10 @@ interface WeekendSummary {
     } | null;
     applied: { title: string; by: string; at: string } | null;
   }[];
+  timeline: TimelineData;
+  curfewExceptions: { id: string; allowed: number; left: number }[];
+  events: { at: string; text: string; issueKey?: string }[];
+  triage: { issueKey: string; summary: string; reason: string; at: string }[];
   inbox: { id: string; issueKey: string | null; carNumber?: number; summary: string; severity: string; loggedAt: string }[];
 }
 
@@ -198,11 +203,59 @@ function SetupDemo({ status, onDone }: { status: Status; onDone: () => void }) {
   );
 }
 
+/** "Curfew opens in 3 h 12 min" or "In curfew until 07:00", plus exceptions left for that period. */
+function CurfewStatus({ w }: { w: WeekendSummary }) {
+  const now = w.demoNow;
+  const tz = w.event.trackTimeZone;
+  const current = w.timeline.curfewWindows.find((c) => c.start <= now && now < c.end);
+  const upcoming = w.timeline.curfewWindows.find((c) => c.start > now);
+  const period = current ?? upcoming;
+  const exc = period && w.curfewExceptions.find((e) => e.id === period.id);
+  return (
+    <Text color="color.text.subtle">
+      {current ? (
+        <>
+          In curfew ({current.id}) until <span style={tabular}>{trackTime(current.end, tz)}</span>
+        </>
+      ) : upcoming ? (
+        <>
+          Curfew ({upcoming.id}) opens in <span style={tabular}>{countdown(now, upcoming.start)}</span>
+        </>
+      ) : (
+        'No curfew left this weekend'
+      )}
+      {exc && (
+        <>
+          {' · '}
+          <span style={tabular}>
+            {exc.left} of {exc.allowed}
+          </span>{' '}
+          {exc.id} exceptions left
+        </>
+      )}
+    </Text>
+  );
+}
+
 function WeekendBoard({ w, onChanged }: { w: WeekendSummary; onChanged: () => void }) {
   const tz = w.event.trackTimeZone;
   const [optionsCar, setOptionsCar] = useState<string | null>(null);
   const [autoOpened, setAutoOpened] = useState(false);
   const [flags, setFlags] = useState<{ id: number; result: ApplyResult }[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  async function act(name: string, fn: string) {
+    setBusy(name);
+    setActionError(null);
+    try {
+      await invoke(fn);
+      onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
   // The options drawer opens by itself once when a car is going to miss the next session.
   useEffect(() => {
     const short = w.cars.find((c) => c.plan?.headroomMin != null && c.plan.headroomMin < 0);
@@ -218,6 +271,7 @@ function WeekendBoard({ w, onChanged }: { w: WeekendSummary; onChanged: () => vo
       <Inline space="space.300" alignBlock="center" shouldWrap>
         <Heading size="large">{w.event.name}</Heading>
         {running && <Lozenge appearance="inprogress">{running.id} running</Lozenge>}
+        <CurfewStatus w={w} />
         {next && (
           <Text>
             Next: <strong>{next.id}</strong> at <span style={tabular} title={trackTime(next.start, w.event.homeTimeZone) + ' home time'}>{trackTime(next.start, tz)}</span>{' '}
@@ -290,9 +344,53 @@ function WeekendBoard({ w, onChanged }: { w: WeekendSummary; onChanged: () => vo
           />
         ))}
       </FlagGroup>
-      <Text size="small" color="color.text.subtlest">
-        Plan made at <span style={tabular}>{trackTime(w.plannedAt, tz)}</span> by the deterministic scheduler.
-      </Text>
+      <Inline space="space.150" alignBlock="center" shouldWrap>
+        <Text size="small" color="color.text.subtlest">
+          Plan made at <span style={tabular}>{trackTime(w.plannedAt, tz)}</span> by the deterministic scheduler.
+        </Text>
+        <Button appearance="subtle" spacing="compact" isLoading={busy === 'replan'} onClick={() => act('replan', 'replanNow')}>
+          Re-plan now
+        </Button>
+        <Button appearance="subtle" spacing="compact" isLoading={busy === 'fault'} onClick={() => act('fault', 'logDemoFault')}>
+          Log a test fault for car 2
+        </Button>
+      </Inline>
+      {actionError && (
+        <SectionMessage appearance="error" title="That didn't work">
+          <Text>{actionError}</Text>
+        </SectionMessage>
+      )}
+      <Timeline
+        data={w.timeline}
+        cars={w.cars}
+        sessions={w.event.sessions}
+        now={w.demoNow}
+        plannedAt={w.plannedAt}
+        nextSession={next}
+        tz={tz}
+        homeTz={w.event.homeTimeZone}
+      />
+      {w.events.length > 0 && (
+        <Stack space="space.050">
+          <Heading size="xsmall">Re-plans</Heading>
+          {w.events.slice(0, 5).map((e, i) => (
+            <Text key={i} size="small" color="color.text.subtle">
+              <span style={tabular}>{trackTime(e.at, tz)}</span> · {e.text}
+            </Text>
+          ))}
+        </Stack>
+      )}
+      {w.triage.length > 0 && (
+        <SectionMessage appearance="information" title="Requests Ferma couldn't read">
+          <Stack space="space.050">
+            {w.triage.map((t) => (
+              <Text key={t.issueKey}>
+                {t.issueKey}: {t.summary}. {t.reason}
+              </Text>
+            ))}
+          </Stack>
+        </SectionMessage>
+      )}
       <Stack space="space.100">
         <Heading size="small">Fault inbox</Heading>
         {w.inbox.length === 0 && <Text>Both cars clear.</Text>}
@@ -319,6 +417,11 @@ function Board() {
   const [weekend, setWeekend] = useState<WeekendSummary | null | undefined>(undefined);
 
   const [summaryKey, setSummaryKey] = useState(0);
+  // Live board: pick up new faults from JSM and move the clock every 30 seconds.
+  useEffect(() => {
+    const t = setInterval(() => setSummaryKey((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     if (status.state === 'ready' && status.data.seed.done) invoke<WeekendSummary | null>('getWeekendSummary').then((w) => setWeekend(w as WeekendSummary | null));
   }, [status, summaryKey]);

@@ -1,5 +1,7 @@
 import type { DemoWeekend, IsoTime } from '../domain/types';
-import type { ScheduleOptions } from '../scheduler/types';
+import { schedule } from '../scheduler/schedule';
+import type { PlanState } from '../scheduler/replan';
+import type { Plan, ScheduleOptions } from '../scheduler/types';
 import { repairOptions, type OptionKind, type OptionsInput, type RepairOption } from './options';
 
 /** A repair option the team applied for one car, and who chose it when. */
@@ -19,7 +21,7 @@ export type Choices = Record<string, AppliedChoice>;
 
 /** Scheduler options for the whole team: every car's applied choice merged. */
 export function mergeChoices(choices: Choices, exceptCarId?: string): ScheduleOptions {
-  const merged: Required<ScheduleOptions> = { spareAssignments: {}, curfewExceptions: [], durations: {} };
+  const merged: Required<Omit<ScheduleOptions, 'locked'>> = { spareAssignments: {}, curfewExceptions: [], durations: {} };
   for (const c of Object.values(choices).sort((a, b) => a.carId.localeCompare(b.carId))) {
     if (c.carId === exceptCarId) continue;
     Object.assign(merged.spareAssignments, c.scheduleOptions.spareAssignments);
@@ -29,9 +31,15 @@ export function mergeChoices(choices: Choices, exceptCarId?: string): ScheduleOp
   return merged;
 }
 
-export function optionsInputFor(w: DemoWeekend): OptionsInput {
+/** The team plan: made at the stored plan time, with started jobs locked and every applied option in force. */
+export function teamPlan(w: DemoWeekend, choices: Choices, state?: PlanState | null): Plan {
+  return schedule({ ...w, now: state?.plannedAt ?? w.now }, { ...mergeChoices(choices), locked: state?.locked });
+}
+
+export function optionsInputFor(w: DemoWeekend, state?: PlanState | null): OptionsInput {
   return {
     ...w,
+    now: state?.plannedAt ?? w.now,
     season: w.event.season,
     curfewExceptionsUsed: w.team.curfewExceptionsUsed,
     // Weekends stored before the field existed fall back to the demo team's estimate.
@@ -43,9 +51,9 @@ export function optionsInputFor(w: DemoWeekend): OptionsInput {
  * Options for a car given what the team has applied. The car's own choice is left out of the base, so the
  * list always compares every option, including the one in force; `applied` marks it.
  */
-export function optionsFor(w: DemoWeekend, choices: Choices, carId: string): (RepairOption & { applied: boolean })[] {
+export function optionsFor(w: DemoWeekend, choices: Choices, carId: string, state?: PlanState | null): (RepairOption & { applied: boolean })[] {
   const own = choices[carId];
-  return repairOptions(optionsInputFor(w), carId, mergeChoices(choices, carId)).map((o) => ({
+  return repairOptions(optionsInputFor(w, state), carId, { ...mergeChoices(choices, carId), locked: state?.locked }).map((o) => ({
     ...o,
     applied: own ? own.optionId === o.id : o.kind === 'current',
   }));
