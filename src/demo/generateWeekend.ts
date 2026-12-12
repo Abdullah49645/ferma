@@ -216,7 +216,7 @@ export function generateDemoWeekend(seed: number = DEFAULT_SEED): DemoWeekend {
     generatorVersion: GENERATOR_VERSION,
     seed,
     now,
-    team: { id: 'team-meridian', name: TEAM_NAME, curfewExceptionsUsed: { RP1: 2, RP2: 1, RP3: 2 } },
+    team: { id: 'team-meridian', name: TEAM_NAME, curfewExceptionsUsed: { RP1: 2, RP2: 1, RP3: 2 }, spareChassisBuildMin: 360 },
     event,
     cars,
     chassis,

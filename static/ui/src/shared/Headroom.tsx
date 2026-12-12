@@ -9,7 +9,9 @@ export function headroomAppearance(minutes: number): 'success' | 'moved' | 'remo
 }
 
 export function formatHeadroom(minutes: number): string {
-  return minutes < 0 ? `−${Math.abs(minutes)} min` : `+${minutes} min`;
+  const abs = Math.abs(minutes);
+  const body = abs >= 120 ? `${Math.floor(abs / 60)} h ${String(abs % 60).padStart(2, '0')} min` : `${abs} min`;
+  return `${minutes < 0 ? '−' : '+'}${body}`;
 }
 
 export function HeadroomChip({ minutes }: { minutes: number }) {

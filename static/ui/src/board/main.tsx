@@ -14,6 +14,8 @@ import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives';
 import { enableJiraTheme } from '../shared/theme';
 import { useInvoke } from '../shared/useStatus';
 import { HeadroomChip } from '../shared/Headroom';
+import { OptionsDrawer, type ApplyResult } from './OptionsDrawer';
+import { AutoDismissFlag, FlagGroup } from '@atlaskit/flag';
 
 interface Status {
   rules: { version: string; sourceTitle: string; sourceIssue: number };
@@ -44,6 +46,7 @@ interface WeekendSummary {
       criticalPathMin: number;
       blocker: string | null;
     } | null;
+    applied: { title: string; by: string; at: string } | null;
   }[];
   inbox: { id: string; issueKey: string | null; carNumber?: number; summary: string; severity: string; loggedAt: string }[];
 }
@@ -67,7 +70,7 @@ const cardStyle = xcss({
   boxShadow: 'elevation.shadow.raised',
   borderRadius: 'radius.large',
   padding: 'space.200',
-  minWidth: '260px',
+  width: '360px',
 });
 
 interface ServiceProject {
@@ -195,8 +198,19 @@ function SetupDemo({ status, onDone }: { status: Status; onDone: () => void }) {
   );
 }
 
-function WeekendBoard({ w }: { w: WeekendSummary }) {
+function WeekendBoard({ w, onChanged }: { w: WeekendSummary; onChanged: () => void }) {
   const tz = w.event.trackTimeZone;
+  const [optionsCar, setOptionsCar] = useState<string | null>(null);
+  const [autoOpened, setAutoOpened] = useState(false);
+  const [flags, setFlags] = useState<{ id: number; result: ApplyResult }[]>([]);
+  // The options drawer opens by itself once when a car is going to miss the next session.
+  useEffect(() => {
+    const short = w.cars.find((c) => c.plan?.headroomMin != null && c.plan.headroomMin < 0);
+    if (short && !autoOpened) {
+      setOptionsCar(short.id);
+      setAutoOpened(true);
+    }
+  }, [w, autoOpened]);
   const running = w.event.sessions.find((s) => s.start <= w.demoNow && w.demoNow < s.end);
   const next = w.event.sessions.find((s) => s.start > w.demoNow);
   return (
@@ -237,10 +251,45 @@ function WeekendBoard({ w }: { w: WeekendSummary }) {
               )}
               {c.plan?.blocker && <Text color="color.text.subtlest">{c.plan.blocker}</Text>}
               {!c.plan && <Text color="color.text.subtlest">No plan yet.</Text>}
+              {c.applied && (
+                <Text size="small" color="color.text.subtle">
+                  Plan in force: {c.applied.title} · chosen by {c.applied.by} at <span style={tabular}>{trackTime(c.applied.at, tz)}</span>
+                </Text>
+              )}
+              <Box>
+                <Button appearance="subtle" onClick={() => setOptionsCar(c.id)}>
+                  Options
+                </Button>
+              </Box>
             </Stack>
           </Box>
         ))}
       </Inline>
+      <OptionsDrawer
+        carId={optionsCar}
+        onClose={() => setOptionsCar(null)}
+        onApplied={(result) => {
+          setFlags((f) => [{ id: Date.now(), result }, ...f]);
+          onChanged();
+        }}
+      />
+      <FlagGroup onDismissed={(id) => setFlags((f) => f.filter((x) => x.id !== id))}>
+        {flags.map(({ id, result }) => (
+          <AutoDismissFlag
+            key={id}
+            id={id}
+            icon={<span />}
+            title={`Plan applied: ${result.applied}`}
+            description={
+              result.commented.length
+                ? `Noted on ${result.commented.join(', ')}${result.failed.length ? `; couldn't comment on ${result.failed.join(', ')}` : ''}.`
+                : result.failed.length
+                  ? `Couldn't comment on ${result.failed.join(', ')}.`
+                  : 'No open fault requests to note it on.'
+            }
+          />
+        ))}
+      </FlagGroup>
       <Text size="small" color="color.text.subtlest">
         Plan made at <span style={tabular}>{trackTime(w.plannedAt, tz)}</span> by the deterministic scheduler.
       </Text>
@@ -269,9 +318,10 @@ function Board() {
   const status = useInvoke<Status>('getStatus', reload);
   const [weekend, setWeekend] = useState<WeekendSummary | null | undefined>(undefined);
 
+  const [summaryKey, setSummaryKey] = useState(0);
   useEffect(() => {
     if (status.state === 'ready' && status.data.seed.done) invoke<WeekendSummary | null>('getWeekendSummary').then((w) => setWeekend(w as WeekendSummary | null));
-  }, [status]);
+  }, [status, summaryKey]);
 
   return (
     <Box padding="space.300" backgroundColor="elevation.surface">
@@ -282,7 +332,7 @@ function Board() {
         </SectionMessage>
       )}
       {status.state === 'ready' && !status.data.seed.done && <SetupDemo status={status.data} onDone={() => setReload((n) => n + 1)} />}
-      {status.state === 'ready' && status.data.seed.done && (weekend ? <WeekendBoard w={weekend} /> : <Spinner label="Loading weekend" />)}
+      {status.state === 'ready' && status.data.seed.done && (weekend ? <WeekendBoard w={weekend} onChanged={() => setSummaryKey((n) => n + 1)} /> : <Spinner label="Loading weekend" />)}
     </Box>
   );
 }

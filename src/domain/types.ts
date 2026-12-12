@@ -39,6 +39,8 @@ export interface Team {
   name: string;
   /** Curfew exceptions already used this season, per Restricted Period (B9.5.3). */
   curfewExceptionsUsed: { RP1: number; RP2: number; RP3: number };
+  /** Team estimate: minutes to build up the spare chassis into a raceable car (transfer, fire-up, set-up). */
+  spareChassisBuildMin: Minutes;
 }
 
 export interface Chassis {

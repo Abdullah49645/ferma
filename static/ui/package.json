@@ -12,7 +12,9 @@
   "dependencies": {
     "@atlaskit/button": "^25.8.6",
     "@atlaskit/css-reset": "latest",
+    "@atlaskit/drawer": "^14.3.15",
     "@atlaskit/empty-state": "^12.2.5",
+    "@atlaskit/flag": "^19.0.13",
     "@atlaskit/form": "^18.3.7",
     "@atlaskit/heading": "latest",
     "@atlaskit/lozenge": "latest",

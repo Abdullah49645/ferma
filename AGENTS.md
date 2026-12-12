@@ -36,6 +36,9 @@ src/
     curfew.ts             Restricted Period windows for an event, from the rules file
     types.ts              Plan types and options (forced spares, curfew exceptions, learned durations)
     schedule.test.ts      Demo story (-18 / +6), hand-built cases for contention, curfew, missing spares, cycles
+  options/
+    options.ts            Options engine: current plan, borrow a cover spare, curfew exception, spare chassis, skip the session; ready time, headroom, costs and side effects with FIA articles
+    applied.ts            Applied choices per car (stored in Forge storage `plan:choices`, log in `plan:log`), merged into the team plan; Jira comment text
   rules/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
     rules.ts              Typed loader for the rules file
@@ -108,6 +111,8 @@ All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm u
 The scheduling path (job ordering, mechanic assignment, ready times, critical path, options and their costs) is deterministic and explainable. No LLM call anywhere in it. The same inputs always give the same plan, and every scheduled job records why it sits where it does (waiting for a mechanic, a spare, a preceding job, or a curfew window). Rovo may read the plan and call actions, but never computes it.
 
 How it works (`src/scheduler/schedule.ts`): serial list scheduling. The eligible job with the longest remaining chain goes next (ties: severity, logged time, id). It starts at the earliest time when its predecessors are done, its spare is at the car, enough mechanics with the skill are free for the whole job (own crew first, then shared) and it overlaps no Restricted Period not covered by an exception. Jobs are not split. Spares: earliest-available free part of the type; another car's cover only through `spareAssignments`. A job that can't be placed goes to `unscheduled` with a reason and the car's headroom is null. Until live re-planning lands, the plan is made at the demo clock's start (`plannedAt`) so it does not drift.
+
+Options (`src/options/options.ts`) re-run the scheduler with one change, or apply a rule from the rules file; every cost and side effect that comes from a rule carries its `article` (a test checks they exist in the rules file). The recommendation is the available option that makes the next session with the fewest costs. Applying an option (`applyOption` resolver) stores it, logs who chose it, and writes an internal note on each of the car's open fault requests. The board's options drawer opens by itself once when a car's headroom is negative. The spare chassis build time is team data (`Team.spareChassisBuildMin`), not a rule.
 
 ## UI principles
 
