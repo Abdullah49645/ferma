@@ -1,0 +1,27 @@
+{
+  "name": "ferma",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Race-weekend repair scheduling for Jira Service Management, inside FIA curfew and parc fermé rules.",
+  "license": "MIT",
+  "author": "Abdullah Bin Saad",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "postinstall": "npm --prefix static/ui install",
+    "build": "npm --prefix static/ui run build",
+    "dev:board": "npm --prefix static/ui run dev:board",
+    "typecheck": "tsc --noEmit && npm --prefix static/ui run typecheck",
+    "test": "vitest run",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/resolver": "latest"
+  },
+  "devDependencies": {
+    "@forge/cli": "latest",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

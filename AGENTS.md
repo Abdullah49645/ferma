@@ -1,0 +1,96 @@
+# AGENTS.md
+
+Guide for any coding agent working on this repo. Keep it current: update it in the same commit whenever the layout, commands, conventions, rules file, UI principles or commit rules change.
+
+## What Ferma is
+
+Ferma is an Atlassian Forge app (Codegeist 2026) that turns a race weekend's car-fault list in Jira Service Management into a repair schedule.
+The schedule beats the next session start while obeying the FIA curfew (Restricted Periods) and parc fermé rules.
+
+Full product brief: [BRIEF.md](BRIEF.md). Deadline: Dec 22, 2026, 12:00 pm PT.
+
+## Repo layout
+
+```
+manifest.yml              Forge manifest: modules, resources, permissions
+.nvmrc                    Node version for local work and the Forge CLI
+static/icons/             Icon for the issue panel
+package.json              Backend deps and all npm scripts (run everything from the root)
+tsconfig.json             TypeScript config for the backend (src/)
+src/
+  index.ts                Forge resolver entry (functions the UI calls via @forge/bridge)
+  rules/
+    fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
+    rules.ts              Typed loader for the rules file
+    rules.test.ts         Checks every rule carries an article reference
+static/ui/                Custom UI (React + Vite + TypeScript), one project, two builds
+  src/board/              Weekend Board (jira:globalPage)
+  src/fault-panel/        Fault panel (jira:issuePanel, shown on JSM requests)
+  src/shared/             Shared components and helpers
+  build/board/            Build output (git-ignored), served as Forge resource "board"
+  build/fault-panel/      Build output (git-ignored), served as Forge resource "fault-panel"
+```
+
+Planned (not built yet): `src/scheduler/` (deterministic scheduler), `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
+
+## Commands
+
+All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm use` first. The Forge CLI (a dev dependency, used via `npx forge`) refuses Node older than 24.22.1. The deployed functions run on the Forge `nodejs22.x` runtime set in `manifest.yml`.
+
+| Task | Command |
+| --- | --- |
+| Install | `npm install` (also installs `static/ui` via `postinstall`) |
+| Build UI | `npm run build` |
+| Type-check | `npm run typecheck` |
+| Test | `npm test` |
+| Lint manifest | `npx forge lint` |
+| Log in (once per machine, needs an Atlassian API token, done by a human) | `npx forge login` |
+| Register app (once, writes the app id into manifest.yml) | `npx forge register` |
+| Deploy to development | `npm run build && npx forge deploy -e development` |
+| Install on the dev site | `npx forge install -e development --product jira --site <your-site>.atlassian.net` |
+| Upgrade an install after adding scopes | `npx forge install --upgrade -e development --product jira --site <your-site>.atlassian.net` |
+| Tunnel (live backend reload) | `npx forge tunnel` (UI: `npm run dev:board` in a second terminal, then reload Jira) |
+
+`forge deploy` must run after `npm run build`: Forge uploads `static/ui/build/*` as it is.
+
+## Coding conventions
+
+- TypeScript everywhere, `strict: true`. No `any` without a comment explaining why.
+- Backend code in `src/`, UI code in `static/ui/src/`. The UI talks to the backend only through `@forge/bridge` `invoke()` calls to resolvers in `src/index.ts`.
+- Pure logic (scheduler, options engine, rules evaluation) has no Forge imports, so it runs in plain unit tests.
+- Times are stored and computed in UTC (ISO 8601 or epoch ms). Convert to track local time only for display.
+- Durations are integer minutes.
+- No external egress: no calls outside Atlassian. Data stays in Forge SQL, Forge storage, Jira, JSM and Assets.
+- Tests sit next to the code as `*.test.ts` (Vitest).
+- Demo data uses only the fictional team Meridian Racing, cars 2 and 23. No real team names, logos, liveries or drivers.
+
+## FIA rules
+
+- File: [src/rules/fia-2026-sporting.json](src/rules/fia-2026-sporting.json). Source: FIA 2026 F1 Sporting Regulations, Section B, Issue 7 (2026-06-25). The URL and SHA-256 of the PDF are in the file.
+- Every rule must carry an `article` reference (and a `page`). `npm test` fails if one is missing.
+- Rules come from the FIA text, never from memory or press reports. Paraphrase; don't paste long quotes.
+- If the text is unclear, add an entry to `ambiguities` with the interpretation used and `needsDecision: true`. Don't guess silently.
+- Bump `rulesFileVersion` on every change. The Rules screen shows it.
+
+## Scheduler: no LLM
+
+The scheduling path (job ordering, mechanic assignment, ready times, critical path, options and their costs) is deterministic and explainable. No LLM call anywhere in it. The same inputs always give the same plan, and every scheduled job records why it sits where it does (waiting for a mechanic, a spare, a preceding job, or a curfew window). Rovo may read the plan and call actions, but never computes it.
+
+## UI principles
+
+- Build on Atlassian Design System: `@atlaskit/tokens` and `@atlaskit/*` components. It must look native in Jira, in light and dark mode. Use tokens, not hard-coded colours.
+- One number leads every screen: **headroom** = next session start minus predicted ready time. Positive is green ("+6 min"), within 10 minutes is amber, negative is red ("−18 min"). Nothing else uses those three colours.
+- Time runs left to right, with "now" and the session start as the two fixed lines.
+- Every scheduled job can explain itself on hover or click.
+- Tabular figures for all times and durations. Show track local time, with the team's home time on hover.
+- Design every state: empty ("Both cars clear"), loading, error with retry, no permission, install incomplete (points to Setup).
+
+## Commit rules
+
+- GitHub: `Abdullah49645/ferma`. License: MIT, copyright Abdullah Bin Saad.
+- No co-author lines in commits. No mentions of AI tools anywhere in the repo (code, comments, docs, commit messages).
+- When handing over an update, chain install, test, commit and push in one command, for example:
+
+  ```bash
+  npm install && npm test && git add -A && git commit -m "message" && git push
+  ```

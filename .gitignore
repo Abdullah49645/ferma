@@ -1,0 +1,6 @@
+node_modules/
+static/ui/build/
+.DS_Store
+.env
+*.log
+coverage/

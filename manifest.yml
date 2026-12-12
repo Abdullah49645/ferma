@@ -1,0 +1,31 @@
+modules:
+  jira:globalPage:
+    - key: ferma-board
+      resource: board
+      resolver:
+        function: resolver
+      title: Ferma
+  jira:issuePanel:
+    - key: ferma-fault-panel
+      resource: fault-panel
+      resolver:
+        function: resolver
+      title: Ferma plan
+      icon: resource:icons;ferma.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: board
+    path: static/ui/build/board
+  - key: fault-panel
+    path: static/ui/build/fault-panel
+  - key: icons
+    path: static/icons
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/9a184d5d-115c-4915-acac-cdab29fda180
