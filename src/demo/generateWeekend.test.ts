@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rules } from '../rules/rules';
 import { generateDemoWeekend } from './generateWeekend';
+import { learnDurations } from '../scheduler/learned';
 
 const w = generateDemoWeekend();
 const minutesBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60_000;
@@ -76,14 +77,16 @@ describe('demo weekend generator', () => {
   });
 
   /**
-   * Hand-checked demo story, ignoring mechanic contention (car 23 has enough crew for the parallel jobs):
-   * strip 20 -> floor off 24 -> suspension 45 = 89 min; floor fit waits for a spare floor; fit 35, alignment 30, fire-up 15.
-   * Own floor arrives at +113: ready +193 vs Q at +175 = -18. Car 2's floor (garage, now): ready +169 = +6.
+   * Hand-checked demo story with learned durations, ignoring mechanic contention (car 23 has enough crew):
+   * strip 19 -> floor off 23 -> suspension 45 (template: too few past jobs) = 87 min; floor fit waits for a
+   * spare floor; fit 37, alignment 30, fire-up 15 = 82 min.
+   * Own floor arrives at +111: ready +193 vs Q at +175 = -18. Car 2's floor (garage, now): ready +169 = +6.
    */
   it('produces the demo story numbers on the critical path', () => {
     const q = w.event.sessions.find((s) => s.id === 'Q')!;
     const toQ = minutesBetween(w.now, q.start);
-    const job = (ft: string, key: string) => w.faultTypes.find((f) => f.id === ft)!.jobs.find((j) => j.key === key)!.durationMin;
+    const learned = learnDurations(w.faultTypes, w.history);
+    const job = (ft: string, key: string) => learned[`${ft}/${key}`].minutes;
     const beforeFloorFit = job('ft-floor', 'strip') + job('ft-floor', 'floor-off') + job('ft-rear-susp', 'susp-replace');
     const afterFloorFit = job('ft-floor', 'floor-fit') + job('ft-rear-susp', 'alignment') + job('ft-rear-susp', 'fire-up');
     const floorEta = (coverFor: string) =>

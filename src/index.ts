@@ -5,6 +5,7 @@ import type { DemoWeekend } from './domain/types';
 import { curfewExceptionsFor, summarizeRules } from './rules/rules';
 import { buildRulesView } from './rules/rulesView';
 import { curfewWindows } from './scheduler/curfew';
+import { describeEstimate, learnDurations, MIN_SAMPLES, PLAN_PERCENTILE } from './scheduler/learned';
 import { generateDemoWeekend } from './demo/generateWeekend';
 import { OBJECT_TYPES, SCHEMA } from './seed/assetsModel';
 import { appliedComment, optionsFor, teamPlan, type AppliedChoice, type Choices } from './options/applied';
@@ -104,6 +105,7 @@ resolver.define('getWeekendSummary', async () => {
         mechanicIds: j.mechanicIds,
         critical: j.critical,
         explanation: j.explanation,
+        duration: j.duration.text,
         spare: j.spare ? `${j.spare.serial}${j.spare.borrowedFromCarId ? ' (borrowed)' : ''}` : null,
       })),
       unscheduled: plan.unscheduled,
@@ -271,6 +273,12 @@ resolver.define('getSetup', async () => {
       cars: w.cars.map((c) => ({ id: c.id, number: c.number, chassis: w.chassis.find((x) => x.id === c.chassisId)?.serial ?? '' })),
       mechanics: w.mechanics,
       faultTypes: w.faultTypes,
+      learned: {
+        minSamples: MIN_SAMPLES,
+        percentile: PLAN_PERCENTILE,
+        historyJobs: w.history.length,
+        estimates: Object.fromEntries(Object.entries(learnDurations(w.faultTypes, w.history)).map(([k, e]) => [k, { minutes: e.minutes, source: e.source, text: describeEstimate(e) }])),
+      },
       partTypes: w.partTypes,
       addedFaults: w.faults.filter((f) => f.id.startsWith('f-jsm-')).map((f) => f.issueKey),
     },

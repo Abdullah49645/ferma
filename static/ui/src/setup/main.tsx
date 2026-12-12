@@ -38,6 +38,7 @@ interface SetupData {
     cars: { id: string; number: number; chassis: string }[];
     mechanics: { id: string; name: string; skills: string[]; carId: string | null }[];
     faultTypes: { id: string; name: string; partTypeId: string; keywords?: string[]; jobs: JobTemplate[] }[];
+    learned: { minSamples: number; percentile: number; historyJobs: number; estimates: Record<string, { minutes: number; source: 'template' | 'learned'; text: string }> };
     partTypes: { id: string; name: string; partNumber: string }[];
     addedFaults: (string | null)[];
   } | null;
@@ -160,7 +161,9 @@ function Setup() {
             <Stack space="space.200">
               <Heading size="medium">Job templates</Heading>
               <Text color="color.text.subtle">
-                Each fault type becomes these jobs. Durations are minutes. The parc fermé column links the job to Appendix B2 (see the Rules tab on the board).
+                Each fault type becomes these jobs. Durations are minutes. "Planned" is what the scheduler uses: the {w.learned.percentile}th percentile of past jobs once there
+                are {w.learned.minSamples} or more ({w.learned.historyJobs} resolved jobs on record), otherwise the template. The parc fermé column links the job to Appendix
+                B2 (see the Rules tab on the board).
               </Text>
               {w.faultTypes.map((ft) => (
                 <Stack key={ft.id} space="space.075">
@@ -175,7 +178,8 @@ function Setup() {
                     head={{
                       cells: [
                         { key: 'j', content: 'Job' },
-                        { key: 'd', content: 'Min' },
+                        { key: 'd', content: 'Template' },
+                        { key: 'l', content: 'Planned' },
                         { key: 's', content: 'Skill' },
                         { key: 'c', content: 'Crew' },
                         { key: 'p', content: 'Spare' },
@@ -188,6 +192,19 @@ function Setup() {
                       cells: [
                         { key: 'j', content: j.name },
                         { key: 'd', content: <span style={tabular}>{j.durationMin}</span> },
+                        {
+                          key: 'l',
+                          content: (() => {
+                            const e = w.learned.estimates[`${ft.id}/${j.key}`];
+                            return e ? (
+                              <span style={tabular} title={e.text}>
+                                {e.minutes} {e.source === 'learned' ? 'learned' : 'template'}
+                              </span>
+                            ) : (
+                              '—'
+                            );
+                          })(),
+                        },
                         { key: 's', content: j.skill },
                         { key: 'c', content: <span style={tabular}>{j.crew}</span> },
                         { key: 'p', content: partName(j.sparePartTypeId) || '—' },

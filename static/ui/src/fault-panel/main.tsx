@@ -14,6 +14,7 @@ interface PanelJob {
   start: string;
   end: string;
   durationMin: number;
+  duration: { source: 'template' | 'learned' | 'override'; text: string };
   mechanics: string[];
   critical: boolean;
   explanation: string;
@@ -89,6 +90,14 @@ function FaultPanel() {
                 {j.spare &&
                   ` · spare ${j.spare.serial} ${LOCATION[j.spare.location] ?? j.spare.location}${j.spare.borrowedFromCarId ? `, borrowed from car ${j.spare.borrowedFromCarId.replace('car-', '')}` : ''}`}
               </Text>
+              <Inline space="space.075" alignBlock="center" shouldWrap>
+                <Lozenge appearance={j.duration.source === 'learned' ? 'new' : 'default'}>
+                  {j.duration.source === 'learned' ? 'Learned' : j.duration.source === 'template' ? 'Template' : 'Option'}
+                </Lozenge>
+                <Text size="small" color="color.text.subtle">
+                  <span style={tabular}>{j.duration.text}</span>
+                </Text>
+              </Inline>
               <Text size="small" color="color.text.subtlest">
                 {j.explanation}
               </Text>

@@ -85,7 +85,7 @@ function buildParts(now: IsoTime): PartAsset[] {
 
   // The two floors: car 2's cover floor is in the garage, car 23's is still on its way from the airport.
   spare('pt-floor', 'garage', 0, 'car-2');
-  spare('pt-floor', 'in_transit', 113, 'car-23');
+  spare('pt-floor', 'in_transit', 111, 'car-23');
   spare('pt-floor', 'factory', 26 * 60);
   spare('pt-rear-susp-kit', 'garage', 0);
   spare('pt-rear-susp-kit', 'truck', 30);
@@ -113,8 +113,8 @@ function buildHistory(rng: Rng, event: RaceEvent): HistoricalJob[] {
       const occurrences = rng.int(0, 3);
       for (let k = 0; k < occurrences; k++) {
         for (const job of ft.jobs) {
-          // Experienced crews beat most templates slightly; spread about 15%.
-          const factor = 0.9 + 0.15 * rng.normal();
+          // Experienced crews beat most templates slightly; spread about 8%.
+          const factor = 0.9 + 0.08 * rng.normal();
           history.push({
             faultTypeId: ft.id,
             jobKey: job.key,

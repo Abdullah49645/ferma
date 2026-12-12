@@ -24,7 +24,7 @@ describe('options for car 23 in the demo', () => {
     const borrow = byKind(opts, 'borrow_spare');
     expect(borrow).toMatchObject({ headroomMin: w.expectedDemoOutcome.headroomIfBorrowingSpareFloorMin, makesNextSession: true, costs: [] });
     expect(borrow.title).toBe("Borrow car 2's spare floor assembly");
-    expect(borrow.sideEffects[0].text).toMatch(/^Car 2 has no spare floor assembly until 14:58 \(MR26-FL-100-\d+ in transit becomes its cover\)$/);
+    expect(borrow.sideEffects[0].text).toMatch(/^Car 2 has no spare floor assembly until 14:56 \(MR26-FL-100-\d+ in transit becomes its cover\)$/);
     // Applying it reproduces the same plan.
     expect(schedule(input, borrow.scheduleOptions).cars.find((c) => c.carId === 'car-23')!.headroomMin).toBe(6);
   });

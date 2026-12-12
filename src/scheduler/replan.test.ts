@@ -18,8 +18,8 @@ describe('re-planning', () => {
     const again = schedule({ ...w, now: t }, { locked: state.locked });
     expect(car(again, 'car-23').headroomMin).toBe(-18);
     for (const j of again.jobs) expect(j.start, j.id).toBe(first.jobs.find((x) => x.id === j.id)!.start);
-    expect(again.jobs.find((j) => j.id === 'f-sat-02/strip')!).toMatchObject({ locked: true, explanation: 'Done at 13:25.' });
-    expect(again.jobs.find((j) => j.id === 'f-sat-02/floor-off')!.explanation).toBe('In progress since 13:25, done 13:49.');
+    expect(again.jobs.find((j) => j.id === 'f-sat-02/strip')!).toMatchObject({ locked: true, explanation: 'Done at 13:24.' });
+    expect(again.jobs.find((j) => j.id === 'f-sat-02/floor-off')!.explanation).toBe('In progress since 13:24, done 13:47.');
   });
 
   it('fits a new fault around work already under way', () => {
@@ -41,8 +41,8 @@ describe('re-planning', () => {
     const leakJobs = p.jobs.filter((j) => j.faultId === leak.id);
     expect(leakJobs.map((j) => j.jobKey)).toEqual(['leak-trace', 'line-replace', 'bleed']);
     expect(leakJobs[0].start).toBe(t);
-    // Car 2 has one hydraulics mechanic: 20 + 40 + 20 minutes back to back.
-    expect(car(p, 'car-2').readyAt).toBe(at(t, 80));
+    // Car 2 has one hydraulics mechanic: learned 18 + 40 + 19 minutes back to back.
+    expect(car(p, 'car-2').readyAt).toBe(at(t, 77));
     expect(car(p, 'car-23').headroomMin).toBe(-18);
   });
 

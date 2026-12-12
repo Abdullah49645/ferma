@@ -15,6 +15,8 @@ export interface TimelineJob {
   mechanicIds: string[];
   critical: boolean;
   explanation: string;
+  /** "Template: 45 min" or "Learned from 12 similar faults: 38 min (range 31 to 52)". */
+  duration: string;
   spare: string | null;
 }
 
@@ -217,6 +219,8 @@ export function Timeline({
                               {time(j.start)}–{time(j.end)} track ({time(j.start, homeTz)}–{time(j.end, homeTz)} home)
                               <br />
                               {j.explanation}
+                              <br />
+                              {j.duration}
                             </span>
                           }
                         >
@@ -272,6 +276,9 @@ export function Timeline({
               {selectedJob.spare ? ` · spare ${selectedJob.spare}` : ''}
             </Text>
             <Text color="color.text.subtle">{selectedJob.explanation}</Text>
+            <Text size="small" color="color.text.subtle">
+              Duration: {selectedJob.duration}
+            </Text>
           </Stack>
         </Box>
       )}

@@ -40,7 +40,7 @@ describe('applied plans', () => {
     const text = appliedComment(borrow, 23, 'Race engineer', w.now, w.event.trackTimeZone);
     expect(text).toContain("Ferma plan applied for car 23: Borrow car 2's spare floor assembly.");
     expect(text).toContain('Ready 15:54, +6 min to Q start (16:00).');
-    expect(text).toMatch(/Side effect: Car 2 has no spare floor assembly until 14:58/);
+    expect(text).toMatch(/Side effect: Car 2 has no spare floor assembly until 14:56/);
     expect(text).toContain('Chosen by Race engineer at 13:05 track time.');
   });
 });

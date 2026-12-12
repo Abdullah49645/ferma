@@ -1,4 +1,5 @@
-import type { Car, Fault, FaultType, IsoTime, JobTemplate, Mechanic, PartAsset, PartType, RaceEvent, Severity } from '../domain/types';
+import type { Car, Fault, FaultType, HistoricalJob, IsoTime, JobTemplate, Mechanic, PartAsset, PartType, RaceEvent, Severity } from '../domain/types';
+import { describeEstimate, learnDurations } from './learned';
 import { curfewWindows, type CurfewWindow } from './curfew';
 import type { CarPlan, Plan, ScheduledJob, ScheduleOptions, SpareUse, UnscheduledJob, Wait } from './types';
 
@@ -11,9 +12,11 @@ import type { CarPlan, Plan, ScheduledJob, ScheduleOptions, SpareUse, Unschedule
  * when its predecessors are done, its spare is at the car, enough mechanics with the skill are free for
  * the whole job (own crew first, then shared mechanics) and it overlaps no Restricted Period. Jobs are
  * not split. Every job records the constraint that held it, which is also how the critical path is found.
+ * Durations: the template estimate until there are enough resolved past jobs, then the learned 80th
+ * percentile (learned.ts); an applied option can still set a duration.
  */
 
-export const SCHEDULER_VERSION = '1.0.0';
+export const SCHEDULER_VERSION = '1.1.0';
 
 export interface ScheduleInput {
   now: IsoTime;
@@ -24,6 +27,8 @@ export interface ScheduleInput {
   faults: Fault[];
   parts: PartAsset[];
   partTypes: PartType[];
+  /** Resolved jobs from earlier faults: durations are learned from them (see learned.ts). */
+  history?: HistoricalJob[];
 }
 
 const MIN = 60_000;
@@ -34,6 +39,7 @@ interface Job {
   fault: Fault;
   template: JobTemplate;
   durationMs: number;
+  duration: ScheduledJob['duration'];
   preds: string[];
   succs: string[];
   priority: number;
@@ -88,6 +94,7 @@ export function schedule(input: ScheduleInput, options: ScheduleOptions = {}): P
       skill: t.skill,
       crew: t.crew,
       durationMin: mins(e - s),
+      duration: job.duration,
       start: lock.start,
       end: lock.end,
       mechanicIds: lock.mechanicIds,
@@ -203,6 +210,7 @@ export function schedule(input: ScheduleInput, options: ScheduleOptions = {}): P
       skill: t.skill,
       crew: t.crew,
       durationMin: mins(job.durationMs),
+      duration: job.duration,
       start: iso(start),
       end: iso(end),
       mechanicIds: crew.map((m) => m.id),
@@ -242,13 +250,21 @@ export function schedule(input: ScheduleInput, options: ScheduleOptions = {}): P
 /** Expands open faults into jobs and resolves predecessors ("jobKey" or "faultTypeId/jobKey" on the same car). */
 function buildJobs(input: ScheduleInput, options: ScheduleOptions): Job[] {
   const open = input.faults.filter((f) => f.status !== 'resolved');
+  const learned = learnDurations(input.faultTypes, input.history ?? []);
   const jobs: Job[] = [];
   for (const fault of open) {
     const ft = input.faultTypes.find((x) => x.id === fault.faultTypeId);
     if (!ft) throw new Error(`Fault ${fault.id} has unknown fault type ${fault.faultTypeId}`);
     for (const template of ft.jobs) {
-      const duration = options.durations?.[`${ft.id}/${template.key}`] ?? template.durationMin;
-      jobs.push({ id: `${fault.id}/${template.key}`, fault, template, durationMs: duration * MIN, preds: [], succs: [], priority: 0 });
+      const key = `${ft.id}/${template.key}`;
+      const est = learned[key];
+      const override = options.durations?.[key];
+      const duration: ScheduledJob['duration'] =
+        override !== undefined
+          ? { source: 'override', templateMin: template.durationMin, samples: est.samples, range: est.range, text: `Set by the applied option: ${override} min` }
+          : { source: est.source, templateMin: template.durationMin, samples: est.samples, range: est.range, text: describeEstimate(est) };
+      const minutes = override ?? est.minutes;
+      jobs.push({ id: `${fault.id}/${template.key}`, fault, template, durationMs: minutes * MIN, duration, preds: [], succs: [], priority: 0 });
     }
   }
   const byId = new Map(jobs.map((j) => [j.id, j]));

@@ -34,8 +34,8 @@ describe('scheduler on the demo weekend', () => {
   it('explains the critical wait: the floor spare in transit', () => {
     const fit = job(plan, 'f-sat-02/floor-fit');
     expect(fit.waits[0]).toMatchObject({ kind: 'spare', delayMin: 24 });
-    // 12:58 UTC is 14:58 at the track (Europe/Madrid, summer).
-    expect(fit.explanation).toBe('Waiting for floor assembly spare (in transit), ETA 14:58');
+    // 12:56 UTC is 14:56 at the track (Europe/Madrid, summer).
+    expect(fit.explanation).toBe('Waiting for floor assembly spare (in transit), ETA 14:56');
     expect(car23(plan).blocker).toBe(fit.explanation);
     expect(car23(plan).criticalPath).toEqual(['f-sat-02/floor-fit', 'f-sat-01/alignment', 'f-sat-01/fire-up']);
     expect(plan.jobs.filter((j) => j.critical && j.carId === 'car-23').map((j) => j.id)).toEqual(car23(plan).criticalPath);
@@ -44,9 +44,9 @@ describe('scheduler on the demo weekend', () => {
   it('follows the hand-checked chain: strip, floor off, suspension, then floor fit at the spare ETA', () => {
     const start = (id: string) => minutesFrom(w.now, job(plan, id).start);
     expect(start('f-sat-02/strip')).toBe(0);
-    expect(start('f-sat-02/floor-off')).toBe(20);
-    expect(start('f-sat-01/susp-replace')).toBe(44);
-    expect(start('f-sat-02/floor-fit')).toBe(113);
+    expect(start('f-sat-02/floor-off')).toBe(19);
+    expect(start('f-sat-01/susp-replace')).toBe(42);
+    expect(start('f-sat-02/floor-fit')).toBe(111);
     expect(start('f-sat-01/alignment')).toBe(148);
     expect(start('f-sat-01/fire-up')).toBe(178);
     expect(job(plan, 'f-sat-01/susp-replace').explanation).toMatch(/^Waits for remove floor/);

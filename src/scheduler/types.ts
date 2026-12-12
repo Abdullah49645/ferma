@@ -29,6 +29,8 @@ export interface ScheduledJob {
   skill: Skill;
   crew: number;
   durationMin: Minutes;
+  /** Where durationMin comes from: the template, learned from past faults, or set by an option. */
+  duration: { source: 'template' | 'learned' | 'override'; templateMin: Minutes; samples: number; range: { min: Minutes; max: Minutes } | null; text: string };
   start: IsoTime;
   end: IsoTime;
   mechanicIds: string[];
