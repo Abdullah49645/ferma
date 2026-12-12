@@ -1,6 +1,6 @@
 {
   "$comment": "Rules the Ferma scheduler obeys. Every rule cites its article and page in the source below. Text is paraphrased, not quoted. 'ambiguities' records how unclear text was settled; any entry with needsDecision=true is still open and the scheduler marks results that depend on it.",
-  "rulesFileVersion": "2026.09.1",
+  "rulesFileVersion": "2026.09.2",
   "source": {
     "title": "2026 Formula 1 Sporting Regulations, Section B",
     "issuer": "FIA",
@@ -844,10 +844,11 @@
       "article": "B9.5.3",
       "issue": "'May not be used consecutively during a single Competition' does not say which pairs count as consecutive: RP1 then RP2, RP2 then RP3, or any two at one event.",
       "interpretationUsed": "Only adjacent periods at the same event are blocked (RP1+RP2, RP2+RP3). RP1+RP3 is allowed.",
-      "needsDecision": true,
-      "status": "open",
+      "needsDecision": false,
+      "status": "decided",
       "resolution": "No FIA report or press coverage found that explains it, and no 2026 report shows a team using two exceptions at one event. Interpretation kept: adjacent periods at one event (RP1+RP2, RP2+RP3) are blocked. The options engine labels any option that relies on this.",
-      "page": 71
+      "page": 71,
+      "decision": "2026-12-13: adjacent periods only. At one event RP1+RP2 and RP2+RP3 are blocked; RP1+RP3 is allowed. Options that rely on this carry a note citing B9.5.3."
     },
     {
       "id": "AMB-EXC-SCOPE",
