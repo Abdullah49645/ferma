@@ -1,15 +1,23 @@
 {
-  "$comment": "Rules the Ferma scheduler obeys. Every rule cites its article in the source below. Text is paraphrased, not quoted. Items in 'ambiguities' must be resolved by a human before the scheduler relies on the interpretation given.",
-  "rulesFileVersion": "2026.07.0",
+  "$comment": "Rules the Ferma scheduler obeys. Every rule cites its article and page in the source below. Text is paraphrased, not quoted. 'ambiguities' records how unclear text was settled; any entry with needsDecision=true is still open and the scheduler marks results that depend on it.",
+  "rulesFileVersion": "2026.09.1",
   "source": {
     "title": "2026 Formula 1 Sporting Regulations, Section B",
     "issuer": "FIA",
-    "issue": 7,
-    "issueDate": "2026-06-25",
-    "url": "https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_07_-_2026-06-25.pdf",
-    "sha256": "77ecb97eaf08598c40073ebc9c52c8ec943dccef77af0c3a406edde7534b5110",
-    "pages": 99,
-    "extractedOn": "2026-12-13"
+    "issue": 9,
+    "issueDate": "2026-10-01",
+    "wmscApproval": "2026-09-30",
+    "url": "https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_09_-_2026-10-01.pdf",
+    "sha256": "5e156f50f1ca529d43551f52e82f5f2872bdfbe088e96fab39b861f6b0704b85",
+    "pages": 101,
+    "extractedOn": "2026-12-13",
+    "previousIssueChecked": {
+      "issue": 7,
+      "issueDate": "2026-06-25",
+      "url": "https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_07_-_2026-06-25.pdf",
+      "sha256": "77ecb97eaf08598c40073ebc9c52c8ec943dccef77af0c3a406edde7534b5110",
+      "note": "The brief linked Issue 7. Articles B3.1.3, B3.4, B3.5, B5.2.2, B8.1 and B9.5 are word-for-word the same in Issue 9. Appendix B2 changed (sections 7, 8.5 and 12)."
+    }
   },
   "conventions": {
     "offsets": "Durations are in minutes. A negative offset is before the anchor, a positive offset is after it.",
@@ -27,250 +35,711 @@
       "alternative": "Alternative Format Competition: includes a Sprint (Appendix B1)"
     }
   },
-
   "curfew": {
     "summary": "Restricted Periods (curfew): operational and trainee personnel may not be inside the circuit.",
     "article": "B9.5.1",
-    "page": 69,
+    "page": 70,
     "periods": [
       {
         "id": "RP1",
         "name": "Restricted Period One",
-        "formats": ["standard", "alternative"],
-        "start": { "anchor": "FP1.start", "offsetMin": -2520 },
-        "end": { "anchor": "FP1.start", "offsetMin": -1740 },
+        "formats": [
+          "standard",
+          "alternative"
+        ],
+        "start": {
+          "anchor": "FP1.start",
+          "offsetMin": -2520
+        },
+        "end": {
+          "anchor": "FP1.start",
+          "offsetMin": -1740
+        },
         "plain": "From 42 hours to 29 hours before the scheduled start of FP1.",
         "article": "B9.5.1a",
-        "page": 70
+        "page": 71
       },
       {
         "id": "RP2",
         "name": "Restricted Period Two",
-        "formats": ["standard", "alternative"],
-        "start": { "anchor": "FP1.start", "offsetMin": -1080 },
-        "end": { "anchor": "FP1.start", "offsetMin": -240 },
+        "formats": [
+          "standard",
+          "alternative"
+        ],
+        "start": {
+          "anchor": "FP1.start",
+          "offsetMin": -1080
+        },
+        "end": {
+          "anchor": "FP1.start",
+          "offsetMin": -240
+        },
         "plain": "From 18 hours to 4 hours before the scheduled start of FP1.",
         "article": "B9.5.1b",
-        "page": 70
+        "page": 71
       },
       {
         "id": "RP3",
         "name": "Restricted Period Three (standard format)",
-        "formats": ["standard"],
-        "start": { "anchor": "FP3.start", "offsetMin": -840 },
-        "end": { "anchor": "FP3.start", "offsetMin": -180 },
-        "maxUnrestrictedGapMin": { "from": "FP2.end", "minutes": 240 },
-        "plain": "From 14 hours to 3 hours before the scheduled start of FP3. If the unrestricted time between the end of FP2 and the start of RP3 is more than 4 hours, the excess is added to the start of RP3.",
+        "formats": [
+          "standard"
+        ],
+        "start": {
+          "anchor": "FP3.start",
+          "offsetMin": -840
+        },
+        "end": {
+          "anchor": "FP3.start",
+          "offsetMin": -180
+        },
+        "maxUnrestrictedGapMin": {
+          "from": "FP2.end",
+          "minutes": 240
+        },
+        "plain": "From 14 hours to 3 hours before the scheduled start of FP3. If that would leave more than 4 hours unrestricted after FP2 ends, RP3 starts earlier: 4 hours after the end of FP2.",
         "article": "B9.5.1c.i",
-        "page": 70,
-        "ambiguityRef": "AMB-RP3-EXCESS"
+        "page": 71,
+        "startRule": "EARLIER_OF_NOMINAL_AND_GAP_LIMIT",
+        "evidenceRefs": [
+          "EV-SPA-RP3",
+          "EV-AUS-RP3",
+          "EV-HUN-RP3",
+          "EV-AUT-RP3",
+          "EV-BCN-RP3"
+        ]
       },
       {
         "id": "RP3",
         "name": "Restricted Period Three (alternative format)",
-        "formats": ["alternative"],
-        "start": { "anchor": "Sprint.formationLap", "offsetMin": -840 },
-        "end": { "anchor": "Sprint.formationLap", "offsetMin": -180 },
-        "maxUnrestrictedGapMin": { "from": "SQ.end", "minutes": 180 },
-        "plain": "From 14 hours to 3 hours before the scheduled start of the Sprint formation lap. If the unrestricted time between the end of Sprint Qualifying and the start of RP3 is more than 3 hours, the excess is added to the start of RP3.",
+        "formats": [
+          "alternative"
+        ],
+        "start": {
+          "anchor": "Sprint.formationLap",
+          "offsetMin": -840
+        },
+        "end": {
+          "anchor": "Sprint.formationLap",
+          "offsetMin": -180
+        },
+        "maxUnrestrictedGapMin": {
+          "from": "SQ.end",
+          "minutes": 180
+        },
+        "plain": "From 14 hours to 3 hours before the scheduled start of the Sprint formation lap. If that would leave more than 3 hours unrestricted after Sprint Qualifying ends, RP3 starts earlier: 3 hours after the end of SQ.",
         "article": "B9.5.1c.ii",
-        "page": 70,
-        "ambiguityRef": "AMB-RP3-EXCESS"
+        "page": 71,
+        "startRule": "EARLIER_OF_NOMINAL_AND_GAP_LIMIT",
+        "evidenceRefs": [
+          "EV-CAN-RP3"
+        ]
       }
     ],
     "graceWindows": {
       "plain": "Personnel may enter the paddock 30 minutes before each Restricted Period ends, and may stay up to 1 hour after RP1 and RP2 start (30 minutes after RP3 starts), but only for meals, exercise and socialising. No work on cars or car components and no engineering on computers. These grace windows give the scheduler no working time.",
       "enterBeforeEndMin": 30,
-      "stayAfterStartMin": { "RP1": 60, "RP2": 60, "RP3": 30 },
+      "stayAfterStartMin": {
+        "RP1": 60,
+        "RP2": 60,
+        "RP3": 30
+      },
       "allowsWork": false,
       "article": "B9.5.2",
-      "page": 70
+      "page": 71
     },
     "exceptions": {
-      "plain": "Each team gets a fixed number of exceptions to each Restricted Period for the whole Championship. Exceptions may not be used consecutively at a single Competition.",
+      "plain": "Each team gets a fixed number of exceptions to each Restricted Period for the whole Championship. The count is per team (both cars) and per period: any presence of operational personnel during a period uses one exception for that period. Exceptions may not be used consecutively at a single Competition.",
       "article": "B9.5.3",
-      "page": 70,
+      "page": 71,
       "perChampionship": {
-        "2026": { "RP1": 6, "RP2": 5, "RP3": 4, "article": "B9.5.3a-c", "page": 70 },
-        "2027": { "RP1": 5, "RP2": 4, "RP3": 3, "article": "Appendix B5, Changes for 2027, B9.5.3", "page": 95 },
-        "2028": { "RP1": 4, "RP2": 3, "RP3": 2, "article": "Appendix B5, Changes for 2028, B9.5.3", "page": 98 }
+        "2026": {
+          "RP1": 6,
+          "RP2": 5,
+          "RP3": 4,
+          "article": "B9.5.3a-c",
+          "page": 71
+        },
+        "2027": {
+          "RP1": 5,
+          "RP2": 4,
+          "RP3": 3,
+          "article": "Appendix B5, Changes for 2027, B9.5.3",
+          "page": 98
+        },
+        "2028": {
+          "RP1": 4,
+          "RP2": 3,
+          "RP3": 2,
+          "article": "Appendix B5, Changes for 2028, B9.5.3",
+          "page": 101
+        }
       },
       "noConsecutiveUseAtOneCompetition": true,
       "noConsecutiveArticle": "B9.5.3",
-      "ambiguityRefs": ["AMB-EXC-CONSECUTIVE", "AMB-EXC-SCOPE"],
-      "settlesBriefConflict": "The 'six vs four' reports are both in the text: for 2026 it is six for RP1, five for RP2 and four for RP3 (B9.5.3). Appendix B5 lowers these in 2027 and 2028."
+      "ambiguityRefs": [
+        "AMB-EXC-CONSECUTIVE"
+      ],
+      "settlesBriefConflict": "The 'six vs four' reports are both in the text: for 2026 it is six for RP1, five for RP2 and four for RP3 (B9.5.3). Appendix B5 lowers these in 2027 and 2028.",
+      "scope": "PER_TEAM_PER_PERIOD_WHOLE_PERIOD",
+      "evidenceRefs": [
+        "EV-AUS-RP3",
+        "EV-AUT-RP2",
+        "EV-ABU-RP1",
+        "EV-QAT-RP1"
+      ]
     },
     "breachPenalty": {
       "plain": "Breaching a Restricted Period means both of the team's drivers start the Race from the Pit Lane.",
       "consequence": "BOTH_CARS_PIT_LANE_START_RACE",
       "article": "B9.5.3",
-      "page": 70,
+      "page": 71,
       "relatedArticle": "B5.3"
     },
     "supplierFailureException": {
       "plain": "If an official supplier fails, the Race Director may grant all teams an RP1 exception (no later than 12 hours before RP1). It does not count against the team's allowance.",
       "article": "B9.5.6",
-      "page": 71,
+      "page": 72,
       "affectsScheduler": false
     }
   },
-
   "sealing": {
     "summary": "Overnight sealing: cars are covered and FIA-sealed between sessions, so no work is possible while sealed.",
     "rules": [
       {
         "id": "SEAL-FP2",
-        "formats": ["standard"],
+        "formats": [
+          "standard"
+        ],
         "plain": "Within 3 hours of the end of FP2 every car that ran (or was meant to) must be covered and ready for sealing, unless the team is using an RP3 exception. Floor, nose, front wing and rear wing bodywork are excluded from what must be under the cover. Seals may be removed 3 hours before FP3.",
-        "sealBy": { "anchor": "FP2.end", "offsetMin": 180 },
-        "unsealFrom": { "anchor": "FP3.start", "offsetMin": -180 },
+        "sealBy": {
+          "anchor": "FP2.end",
+          "offsetMin": 180
+        },
+        "unsealFrom": {
+          "anchor": "FP3.start",
+          "offsetMin": -180
+        },
         "waivedByException": "RP3",
-        "excludedFromSeal": ["floor bodywork", "nose bodywork", "front wing bodywork", "rear wing bodywork"],
+        "excludedFromSeal": [
+          "floor bodywork",
+          "nose bodywork",
+          "front wing bodywork",
+          "rear wing bodywork"
+        ],
         "breachTreatedAs": "Breach of Restricted Period 3 (single breach if both are broken)",
         "article": "B3.4.1",
-        "page": 28,
-        "ambiguityRef": "AMB-SEAL-FP2-EXCLUDED-PARTS"
+        "page": 30,
+        "excludedPartsWorkable": true,
+        "excludedPartsNote": "Excluded parts are outside the sealing obligation, so work on them may continue after the seal deadline, but never inside RP3 without an exception. In practice this is at most 1 hour (seal by FP2+3h, RP3 starts no later than FP2+4h)."
       },
       {
         "id": "SEAL-SQ",
-        "formats": ["alternative"],
+        "formats": [
+          "alternative"
+        ],
         "plain": "Within 2 hours of the end of Sprint Qualifying cars must be covered and ready for sealing. Seals may be removed 3 hours before the Sprint formation lap, but cars stay in parc fermé until the Sprint starts.",
-        "sealBy": { "anchor": "SQ.end", "offsetMin": 120 },
-        "unsealFrom": { "anchor": "Sprint.formationLap", "offsetMin": -180 },
-        "marketingExtension": { "maxMin": 120, "carsPerTeam": 1, "requires": "prior arrangement with the Technical Delegate" },
+        "sealBy": {
+          "anchor": "SQ.end",
+          "offsetMin": 120
+        },
+        "unsealFrom": {
+          "anchor": "Sprint.formationLap",
+          "offsetMin": -180
+        },
+        "marketingExtension": {
+          "maxMin": 120,
+          "carsPerTeam": 1,
+          "requires": "prior arrangement with the Technical Delegate"
+        },
         "article": "B3.4.2",
-        "page": 29
+        "page": 30
       },
       {
         "id": "SEAL-Q",
-        "formats": ["standard", "alternative"],
+        "formats": [
+          "standard",
+          "alternative"
+        ],
         "plain": "Within 2 hours of the end of Qualifying cars must be covered and ready for sealing. Seals may be removed 5 hours before the Race formation lap, but cars stay in parc fermé until the Race starts.",
-        "sealBy": { "anchor": "Q.end", "offsetMin": 120 },
-        "unsealFrom": { "anchor": "Race.formationLap", "offsetMin": -300 },
-        "marketingExtension": { "maxMin": 120, "carsPerTeam": 1, "requires": "prior arrangement with the Technical Delegate" },
+        "sealBy": {
+          "anchor": "Q.end",
+          "offsetMin": 120
+        },
+        "unsealFrom": {
+          "anchor": "Race.formationLap",
+          "offsetMin": -300
+        },
+        "marketingExtension": {
+          "maxMin": 120,
+          "carsPerTeam": 1,
+          "requires": "prior arrangement with the Technical Delegate"
+        },
         "breachTreatedAs": "Also a breach of B3.5.3; single penalty",
         "article": "B3.4.3",
-        "page": 29
+        "page": 30
       }
     ]
   },
-
   "raceMorning": {
     "summary": "Race-morning working window, derived from the sealing and pit-exit articles. The text has no Restricted Period on race day.",
-    "opens": { "anchor": "Race.formationLap", "offsetMin": -300, "article": "B3.4.3b", "page": 29 },
-    "pitExitOpens": { "anchor": "Race.formationLap", "offsetMin": -40, "openForMin": 10, "article": "B5.2.2b", "page": 34 },
+    "opens": {
+      "anchor": "Race.formationLap",
+      "offsetMin": -300,
+      "article": "B3.4.3b",
+      "page": 31
+    },
+    "pitExitOpens": {
+      "anchor": "Race.formationLap",
+      "offsetMin": -40,
+      "openForMin": 10,
+      "article": "B5.2.2b",
+      "page": 35
+    },
     "workAllowed": "Parc fermé permitted works only (Appendix B2), or work approved by the Technical Delegate (B3.5.4).",
     "article": "B3.4.3b",
-    "page": 29,
+    "page": 31,
     "derived": true,
-    "ambiguityRef": "AMB-RACE-MORNING-END"
+    "readyTarget": {
+      "anchor": "Race.formationLap",
+      "offsetMin": -40,
+      "plain": "Car should be ready when the Pit Lane exit opens, so it can leave for the grid.",
+      "article": "B5.2.2b",
+      "page": 35
+    },
+    "hardDeadline": {
+      "anchor": "Race.formationLap",
+      "offsetMin": -30,
+      "plain": "If the car is still in the Pit Lane when the exit closes, it can only start from the end of the Pit Lane.",
+      "consequenceIfMissed": "CAR_PIT_LANE_START_RACE",
+      "article": "B5.2.5",
+      "page": 36
+    }
   },
-
   "parcFerme": {
     "start": [
       {
         "id": "PF-SPRINT",
-        "formats": ["alternative"],
+        "formats": [
+          "alternative"
+        ],
         "plain": "A car is in parc fermé from the moment it first leaves the Pit Lane in Sprint Qualifying until the start of the Sprint.",
         "startsWhen": "CAR_FIRST_LEAVES_PIT_LANE_IN_SQ",
         "endsWhen": "SPRINT_START",
         "ifCarNeverLeaves": "In parc fermé from the end of SQ1",
         "article": "B3.5.1a",
-        "page": 30
+        "page": 31
       },
       {
         "id": "PF-RACE",
-        "formats": ["standard", "alternative"],
+        "formats": [
+          "standard",
+          "alternative"
+        ],
         "plain": "A car is in parc fermé from the moment it first leaves the Pit Lane in Qualifying until the start of the Race.",
         "startsWhen": "CAR_FIRST_LEAVES_PIT_LANE_IN_Q",
         "endsWhen": "RACE_START",
         "ifCarNeverLeaves": "In parc fermé from the end of Q1",
         "article": "B3.5.1b",
-        "page": 30
+        "page": 31
       }
     ],
     "restriction": {
       "plain": "Under parc fermé no part may be replaced or modified and no setup or configuration change may be made, except work listed in Appendix B2 or approved by the Technical Delegate.",
       "article": "B3.5.3",
-      "page": 30
+      "page": 31
     },
     "breachPenalty": [
-      { "formats": ["standard"], "consequence": "CAR_PIT_LANE_START_RACE", "plain": "The driver starts the Race from the Pit Lane.", "article": "B3.5.3a", "page": 30 },
-      { "formats": ["alternative"], "consequence": "CAR_PIT_LANE_START_SPRINT", "when": "breach before the Sprint start", "plain": "The driver starts the Sprint from the Pit Lane.", "article": "B3.5.3b", "page": 30 },
-      { "formats": ["alternative"], "consequence": "CAR_PIT_LANE_START_RACE", "when": "breach after the start of Qualifying", "plain": "The driver starts the Race from the Pit Lane.", "article": "B3.5.3b", "page": 30 }
+      {
+        "formats": [
+          "standard"
+        ],
+        "consequence": "CAR_PIT_LANE_START_RACE",
+        "plain": "The driver starts the Race from the Pit Lane.",
+        "article": "B3.5.3a",
+        "page": 31
+      },
+      {
+        "formats": [
+          "alternative"
+        ],
+        "consequence": "CAR_PIT_LANE_START_SPRINT",
+        "when": "breach before the Sprint start",
+        "plain": "The driver starts the Sprint from the Pit Lane.",
+        "article": "B3.5.3b",
+        "page": 31
+      },
+      {
+        "formats": [
+          "alternative"
+        ],
+        "consequence": "CAR_PIT_LANE_START_RACE",
+        "when": "breach after the start of Qualifying",
+        "plain": "The driver starts the Race from the Pit Lane.",
+        "article": "B3.5.3b",
+        "page": 31
+      }
     ],
     "technicalDelegateApproval": {
       "plain": "Work not in Appendix B2 needs a written request and Technical Delegate approval. A replacement part must be the same design and similar in mass, inertia and function; removed parts are kept by the FIA. During SQ, Q and on the grid a part may be changed without asking first if the team reasonably believes permission would be given and the broken part stays in view of the scrutineer.",
       "requiresApproval": true,
       "replacementMustMatchDesign": true,
       "article": "B3.5.4",
-      "page": 30
+      "page": 31
     },
     "removedParts": {
       "plain": "Parts removed for permitted work must stay near the car, in view of the scrutineer, and be refitted before the car leaves the Pit Lane.",
       "article": "B3.5.4",
-      "page": 30
+      "page": 31
     },
     "differentDesignBodyworkAllowance": {
       "plain": "Six times per Championship the Technical Delegate may approve a different-design replacement for front wing, rear wing, rear bodywork or floor bodywork, if that specification has already run in pre-season testing, SQ, Q or a TTCS.",
       "perChampionship": 6,
-      "parts": ["front wing bodywork", "rear wing bodywork", "rear bodywork", "floor bodywork"],
+      "parts": [
+        "front wing bodywork",
+        "rear wing bodywork",
+        "rear bodywork",
+        "floor bodywork"
+      ],
       "article": "B3.5.5",
-      "page": 30
+      "page": 32
     },
     "permittedWorks": {
-      "summary": "Appendix B2: Parc Fermé Permitted Works",
+      "summary": "Appendix B2: Parc Fermé Required & Permitted Works",
       "article": "Appendix B2",
-      "pages": [86, 88],
+      "pages": [
+        87,
+        90
+      ],
       "items": [
-        { "id": "B2-1.1", "category": "brakes", "plain": "Brake friction material may be removed, measured, de-glazed and refitted.", "article": "Appendix B2 §1.1", "page": 86 },
-        { "id": "B2-1.2", "category": "brakes", "plain": "The brake system may be bled.", "article": "Appendix B2 §1.2", "page": 86 },
-        { "id": "B2-2.1", "category": "bodywork", "plain": "Front wing profile position may be adjusted (where not ECU-controlled, per C3.10.10). No parts added, removed or replaced.", "article": "Appendix B2 §2.1", "page": 86 },
-        { "id": "B2-2.2", "category": "bodywork", "plain": "Bodywork may be removed (not radiators or heat exchangers).", "article": "Appendix B2 §2.2", "page": 86 },
-        { "id": "B2-2.3", "category": "bodywork", "plain": "Bodywork may be inspected by NDT methods without disassembly.", "article": "Appendix B2 §2.3", "page": 86 },
-        { "id": "B2-2.4", "category": "bodywork", "plain": "Cosmetic changes and tape are allowed.", "article": "Appendix B2 §2.4", "page": 86 },
-        { "id": "B2-2.5", "category": "bodywork", "plain": "Any part of the car may be cleaned.", "article": "Appendix B2 §2.5", "page": 86 },
-        { "id": "B2-2.6", "category": "bodywork", "plain": "Consumable fasteners (bodywork fixings, cable ties) may be replaced.", "article": "Appendix B2 §2.6", "page": 86 },
-        { "id": "B2-2.7", "category": "bodywork", "plain": "Bodywork may be repaired by patching, bonding or fixing together, with no more than incidental geometry change and no replacement components or sub-components.", "article": "Appendix B2 §2.7", "page": 86 },
-        { "id": "B2-2.8", "category": "bodywork", "plain": "Front wing, brake drums and wheel nut retention caps may be swapped for pit-stop practice items, if the originals stay in view and are refitted afterwards.", "article": "Appendix B2 §2.8", "page": 86 },
-        { "id": "B2-3", "category": "climatic", "plain": "After the FIA declares a change in climatic conditions, until the next Sprint or Race start: components in C3.14.4 and C3.15.5, PU/gearbox cooling bodywork in the RV-BODY-REAR and RV-RBW-EC volumes, cooling bypass valves and flow restrictors, and the driver cooling scoop may be changed.", "requiresFiaDeclaration": "CHANGE IN CLIMATIC CONDITIONS", "article": "Appendix B2 §3.1-3.4", "page": 86 },
-        { "id": "B2-4.1", "category": "driverComfort", "plain": "Driver comfort changes. Anything beyond mirrors, seat belts and pedals needs Technical Delegate permission.", "article": "Appendix B2 §4.1", "page": 86 },
-        { "id": "B2-4.2", "category": "driverComfort", "plain": "Head padding change when the FIA requests it after a significant ambient temperature change.", "article": "Appendix B2 §4.2", "page": 86 },
-        { "id": "B2-4.3", "category": "driverComfort", "plain": "Padding may be added or removed under supervision.", "article": "Appendix B2 §4.3", "page": 87 },
-        { "id": "B2-4.4", "category": "driverComfort", "plain": "Under a declared Heat Hazard, driver cooling medium may be added, replenished or replaced.", "article": "Appendix B2 §4.4", "page": 87 },
-        { "id": "B2-4.5", "category": "driverComfort", "plain": "Under a declared Heat Hazard, the 0.5 kg cockpit ballast may be fitted under FIA supervision if the driver does not wear the cooling equipment.", "article": "Appendix B2 §4.5", "page": 87 },
-        { "id": "B2-5.1", "category": "electronics", "plain": "FIA-supplier equipment (cameras, telemetry, radio, marshalling, transponders, ADR, high-speed camera) may be removed, refitted, checked or replaced if the supplier asks.", "article": "Appendix B2 §5.1", "page": 87 },
-        { "id": "B2-5.2", "category": "electronics", "plain": "A jump battery may be connected and on-board units accessed by a physical connection.", "article": "Appendix B2 §5.2", "page": 87 },
-        { "id": "B2-5.3", "category": "electronics", "plain": "Safety checks, including charging or discharging the ERS energy store.", "article": "Appendix B2 §5.3", "page": 87 },
-        { "id": "B2-5.4", "category": "electronics", "plain": "Clutch-disengagement and fire-extinguisher batteries may be charged or replaced.", "article": "Appendix B2 §5.4", "page": 87 },
-        { "id": "B2-5.5", "category": "electronics", "plain": "Extinguisher power may be disconnected, but must be reconnected before the car exits the Pit Lane.", "article": "Appendix B2 §5.5", "page": 87 },
-        { "id": "B2-5.6", "category": "electronics", "plain": "Electronic components may be repaired (for example connector pins, loom heatshrink, sleeving, enclosure bonding).", "article": "Appendix B2 §5.6", "page": 87 },
-        { "id": "B2-5.7", "category": "electronics", "plain": "Damaged sensor lenses may be replaced if the sensor itself is unchanged; the FIA keeps the damaged lens.", "article": "Appendix B2 §5.7", "page": 87 },
-        { "id": "B2-5.8", "category": "electronics", "plain": "Pitot tubes may be removed, cleaned, refitted, checked, covered or uncovered.", "article": "Appendix B2 §5.8", "page": 87 },
-        { "id": "B2-6.1", "category": "fluids", "plain": "Fuel may be drained or added.", "article": "Appendix B2 §6.1", "page": 87 },
-        { "id": "B2-6.2", "category": "fluids", "plain": "Compressed gases may be drained or added.", "article": "Appendix B2 §6.2", "page": 87 },
-        { "id": "B2-6.3", "category": "fluids", "plain": "Permitted breather, heating or cooling devices may be fitted.", "article": "Appendix B2 §6.3", "page": 87 },
-        { "id": "B2-6.4", "category": "fluids", "plain": "Fluids may be drained or replenished with fluid of the same specification; systems may be bled.", "article": "Appendix B2 §6.4", "page": 87 },
-        { "id": "B2-6.5", "category": "fluids", "plain": "Driver drinking fluid may be added (container no more than 1.5 litres).", "article": "Appendix B2 §6.5", "page": 87 },
-        { "id": "B2-6.6", "category": "fluids", "plain": "Fluid system checks and sampling.", "article": "Appendix B2 §6.6", "page": 87 },
-        { "id": "B2-6.7", "category": "fluids", "plain": "Leak detection spray may be used.", "article": "Appendix B2 §6.7", "page": 87 },
-        { "id": "B2-6.8", "category": "fluids", "plain": "Suspension sphericals may be lubricated.", "article": "Appendix B2 §6.8", "page": 87 },
-        { "id": "B2-7", "category": "accidentDamage", "plain": "Repair of genuine accident damage: from contact with a barrier, from contact with another car on track, or from going off track where it also caused a significant lap-time loss or a deleted lap time.", "triggers": ["BARRIER_CONTACT", "CAR_CONTACT_ON_TRACK", "OFF_TRACK_WITH_SIGNIFICANT_TIME_LOSS_OR_DELETED_LAP"], "article": "Appendix B2 §7.1-7.3", "page": 88, "ambiguityRef": "AMB-B2-7-REPLACEMENT" },
-        { "id": "B2-8.1", "category": "powertrain", "plain": "Engines may be started.", "article": "Appendix B2 §8.1", "page": 88 },
-        { "id": "B2-8.2", "category": "powertrain", "plain": "Spark plugs may be removed for internal inspection and compression checks.", "article": "Appendix B2 §8.2", "page": 88 },
-        { "id": "B2-8.3", "category": "powertrain", "plain": "The air intake filter upstream of the compressor may be inspected and cleaned.", "article": "Appendix B2 §8.3", "page": 88 },
-        { "id": "B2-8.4", "category": "powertrain", "plain": "Gearbox inspection bungs may be removed for a borescope inspection, without removing the gearbox.", "article": "Appendix B2 §8.4", "page": 88 },
-        { "id": "B2-8.5", "category": "powertrain", "plain": "The exhaust system may be inspected, including by NDT.", "article": "Appendix B2 §8.5", "page": 88 },
-        { "id": "B2-9.1", "category": "tyres", "plain": "Wheels, wheel fasteners and tyres may be removed, changed or rebalanced.", "article": "Appendix B2 §9.1", "page": 88 },
-        { "id": "B2-9.2", "category": "tyres", "plain": "Tyre pressures may be adjusted.", "article": "Appendix B2 §9.2", "page": 88 },
-        { "id": "B2-10.1", "category": "general", "plain": "The car may be weighed on an allocated or travel tyre set; machined setup plates are not allowed.", "article": "Appendix B2 §10.1", "page": 88 },
-        { "id": "B2-10.2", "category": "general", "plain": "Exhaust extraction may be fitted while starting the engine in the garage.", "article": "Appendix B2 §10.2", "page": 88 },
-        { "id": "B2-11.1", "category": "survivalCell", "plain": "A change of car (B8.1.2) after genuine accident damage or a significant failure needing a new survival cell. The replacement must be the same design and similar in mass, inertia and function, with the same suspension set-up.", "article": "Appendix B2 §11.1", "page": 88, "ambiguityRef": "AMB-SPARE-CHASSIS" },
-        { "id": "B2-12.1", "category": "technicalDelegate", "plain": "Any work requested by the Technical Delegate.", "article": "Appendix B2 §12.1", "page": 88 }
+        {
+          "id": "B2-1.1",
+          "category": "brakes",
+          "plain": "Brake friction material may be removed, measured, de-glazed and refitted.",
+          "article": "Appendix B2 §1.1",
+          "page": 87
+        },
+        {
+          "id": "B2-1.2",
+          "category": "brakes",
+          "plain": "The brake system may be bled.",
+          "article": "Appendix B2 §1.2",
+          "page": 87
+        },
+        {
+          "id": "B2-2.1",
+          "category": "bodywork",
+          "plain": "Front wing profile position may be adjusted (where not ECU-controlled, per C3.10.10). No parts added, removed or replaced.",
+          "article": "Appendix B2 §2.1",
+          "page": 87
+        },
+        {
+          "id": "B2-2.2",
+          "category": "bodywork",
+          "plain": "Bodywork may be removed (not radiators or heat exchangers).",
+          "article": "Appendix B2 §2.2",
+          "page": 87
+        },
+        {
+          "id": "B2-2.3",
+          "category": "bodywork",
+          "plain": "Bodywork may be inspected by NDT methods without disassembly.",
+          "article": "Appendix B2 §2.3",
+          "page": 87
+        },
+        {
+          "id": "B2-2.4",
+          "category": "bodywork",
+          "plain": "Cosmetic changes and tape are allowed.",
+          "article": "Appendix B2 §2.4",
+          "page": 87
+        },
+        {
+          "id": "B2-2.5",
+          "category": "bodywork",
+          "plain": "Any part of the car may be cleaned.",
+          "article": "Appendix B2 §2.5",
+          "page": 87
+        },
+        {
+          "id": "B2-2.6",
+          "category": "bodywork",
+          "plain": "Consumable fasteners (bodywork fixings, cable ties) may be replaced.",
+          "article": "Appendix B2 §2.6",
+          "page": 87
+        },
+        {
+          "id": "B2-2.7",
+          "category": "bodywork",
+          "plain": "Bodywork may be repaired by patching, bonding or fixing together, with no more than incidental geometry change and no replacement components or sub-components.",
+          "article": "Appendix B2 §2.7",
+          "page": 87
+        },
+        {
+          "id": "B2-2.8",
+          "category": "bodywork",
+          "plain": "Front wing, brake drums and wheel nut retention caps may be swapped for pit-stop practice items, if the originals stay in view and are refitted afterwards.",
+          "article": "Appendix B2 §2.8",
+          "page": 87
+        },
+        {
+          "id": "B2-3",
+          "category": "climatic",
+          "plain": "After the FIA declares a change in climatic conditions, until the next Sprint or Race start: components in C3.14.4 and C3.15.5, PU/gearbox cooling bodywork in the RV-BODY-REAR and RV-RBW-EC volumes, cooling bypass valves and flow restrictors, and the driver cooling scoop may be changed.",
+          "requiresFiaDeclaration": "CHANGE IN CLIMATIC CONDITIONS",
+          "article": "Appendix B2 §3.1-3.4",
+          "page": 87
+        },
+        {
+          "id": "B2-4.1",
+          "category": "driverComfort",
+          "plain": "Driver comfort changes. Anything beyond mirrors, seat belts and pedals needs Technical Delegate permission.",
+          "article": "Appendix B2 §4.1",
+          "page": 87
+        },
+        {
+          "id": "B2-4.2",
+          "category": "driverComfort",
+          "plain": "Head padding change when the FIA requests it after a significant ambient temperature change.",
+          "article": "Appendix B2 §4.2",
+          "page": 87
+        },
+        {
+          "id": "B2-4.3",
+          "category": "driverComfort",
+          "plain": "Padding may be added or removed under supervision.",
+          "article": "Appendix B2 §4.3",
+          "page": 88
+        },
+        {
+          "id": "B2-4.4",
+          "category": "driverComfort",
+          "plain": "Under a declared Heat Hazard, driver cooling medium may be added, replenished or replaced.",
+          "article": "Appendix B2 §4.4",
+          "page": 88
+        },
+        {
+          "id": "B2-4.5",
+          "category": "driverComfort",
+          "plain": "Under a declared Heat Hazard, the 0.5 kg cockpit ballast may be fitted under FIA supervision if the driver does not wear the cooling equipment.",
+          "article": "Appendix B2 §4.5",
+          "page": 88
+        },
+        {
+          "id": "B2-5.1",
+          "category": "electronics",
+          "plain": "FIA-supplier equipment (cameras, telemetry, radio, marshalling, transponders, ADR, high-speed camera) may be removed, refitted, checked or replaced if the supplier asks.",
+          "article": "Appendix B2 §5.1",
+          "page": 88
+        },
+        {
+          "id": "B2-5.2",
+          "category": "electronics",
+          "plain": "A jump battery may be connected and on-board units accessed by a physical connection.",
+          "article": "Appendix B2 §5.2",
+          "page": 88
+        },
+        {
+          "id": "B2-5.3",
+          "category": "electronics",
+          "plain": "Safety checks, including charging or discharging the ERS energy store.",
+          "article": "Appendix B2 §5.3",
+          "page": 88
+        },
+        {
+          "id": "B2-5.4",
+          "category": "electronics",
+          "plain": "Clutch-disengagement and fire-extinguisher batteries may be charged or replaced.",
+          "article": "Appendix B2 §5.4",
+          "page": 88
+        },
+        {
+          "id": "B2-5.5",
+          "category": "electronics",
+          "plain": "Extinguisher power may be disconnected, but must be reconnected before the car exits the Pit Lane.",
+          "article": "Appendix B2 §5.5",
+          "page": 88
+        },
+        {
+          "id": "B2-5.6",
+          "category": "electronics",
+          "plain": "Electronic components may be repaired (for example connector pins, loom heatshrink, sleeving, enclosure bonding).",
+          "article": "Appendix B2 §5.6",
+          "page": 88
+        },
+        {
+          "id": "B2-5.7",
+          "category": "electronics",
+          "plain": "Damaged sensor lenses may be replaced if the sensor itself is unchanged; the FIA keeps the damaged lens.",
+          "article": "Appendix B2 §5.7",
+          "page": 88
+        },
+        {
+          "id": "B2-5.8",
+          "category": "electronics",
+          "plain": "Pitot tubes may be removed, cleaned, refitted, checked, covered or uncovered.",
+          "article": "Appendix B2 §5.8",
+          "page": 88
+        },
+        {
+          "id": "B2-6.1",
+          "category": "fluids",
+          "plain": "Fuel may be drained or added.",
+          "article": "Appendix B2 §6.1",
+          "page": 88
+        },
+        {
+          "id": "B2-6.2",
+          "category": "fluids",
+          "plain": "Compressed gases may be drained or added.",
+          "article": "Appendix B2 §6.2",
+          "page": 88
+        },
+        {
+          "id": "B2-6.3",
+          "category": "fluids",
+          "plain": "Permitted breather, heating or cooling devices may be fitted.",
+          "article": "Appendix B2 §6.3",
+          "page": 88
+        },
+        {
+          "id": "B2-6.4",
+          "category": "fluids",
+          "plain": "Fluids may be drained or replenished with fluid of the same specification; systems may be bled.",
+          "article": "Appendix B2 §6.4",
+          "page": 88
+        },
+        {
+          "id": "B2-6.5",
+          "category": "fluids",
+          "plain": "Driver drinking fluid may be added (container no more than 1.5 litres).",
+          "article": "Appendix B2 §6.5",
+          "page": 88
+        },
+        {
+          "id": "B2-6.6",
+          "category": "fluids",
+          "plain": "Fluid system checks and sampling.",
+          "article": "Appendix B2 §6.6",
+          "page": 88
+        },
+        {
+          "id": "B2-6.7",
+          "category": "fluids",
+          "plain": "Leak detection spray may be used.",
+          "article": "Appendix B2 §6.7",
+          "page": 88
+        },
+        {
+          "id": "B2-6.8",
+          "category": "fluids",
+          "plain": "Suspension sphericals may be lubricated.",
+          "article": "Appendix B2 §6.8",
+          "page": 88
+        },
+        {
+          "id": "B2-7",
+          "category": "accidentDamage",
+          "plain": "Repair of genuine accident damage with demonstrable physical damage, as a direct and immediate result of: contact with a barrier (7.1); contact with another car on track or in the Pit Lane (7.2); leaving the track after a loss of control, from contact with track-limit features, kerbs, debris or the ground (7.3); or an uncontrolled or extraordinary hazard on track (7.4). The damage must come from a specific, identifiable on-track incident. The Technical Delegate alone decides whether damage qualifies and so whether repair or replacement is allowed.",
+          "triggers": [
+            "BARRIER_CONTACT",
+            "CAR_CONTACT_ON_TRACK_OR_PIT_LANE",
+            "OFF_TRACK_LOSS_OF_CONTROL_CONTACT",
+            "TRACK_HAZARD"
+          ],
+          "requiresTechnicalDelegateDetermination": true,
+          "replacementAllowedIfQualifies": true,
+          "article": "Appendix B2 §7.1-7.4",
+          "page": 89
+        },
+        {
+          "id": "B2-8.1",
+          "category": "powertrain",
+          "plain": "Engines may be started.",
+          "article": "Appendix B2 §8.1",
+          "page": 89
+        },
+        {
+          "id": "B2-8.2",
+          "category": "powertrain",
+          "plain": "Spark plugs may be removed for internal inspection and compression checks.",
+          "article": "Appendix B2 §8.2",
+          "page": 89
+        },
+        {
+          "id": "B2-8.3",
+          "category": "powertrain",
+          "plain": "The air intake filter upstream of the compressor may be inspected and cleaned.",
+          "article": "Appendix B2 §8.3",
+          "page": 89
+        },
+        {
+          "id": "B2-8.4",
+          "category": "powertrain",
+          "plain": "Gearbox inspection bungs may be removed for a borescope inspection, without removing the gearbox.",
+          "article": "Appendix B2 §8.4",
+          "page": 89
+        },
+        {
+          "id": "B2-8.5",
+          "category": "powertrain",
+          "plain": "The exhaust system may be inspected, including by NDT. Exhaust system fasteners may be re-torqued.",
+          "article": "Appendix B2 §8.5",
+          "page": 89
+        },
+        {
+          "id": "B2-9.1",
+          "category": "tyres",
+          "plain": "Wheels, wheel fasteners and tyres may be removed, changed or rebalanced.",
+          "article": "Appendix B2 §9.1",
+          "page": 89
+        },
+        {
+          "id": "B2-9.2",
+          "category": "tyres",
+          "plain": "Tyre pressures may be adjusted.",
+          "article": "Appendix B2 §9.2",
+          "page": 89
+        },
+        {
+          "id": "B2-10.1",
+          "category": "general",
+          "plain": "The car may be weighed on an allocated or travel tyre set; machined setup plates are not allowed.",
+          "article": "Appendix B2 §10.1",
+          "page": 89
+        },
+        {
+          "id": "B2-10.2",
+          "category": "general",
+          "plain": "Exhaust extraction may be fitted while starting the engine in the garage.",
+          "article": "Appendix B2 §10.2",
+          "page": 89
+        },
+        {
+          "id": "B2-11.1",
+          "category": "survivalCell",
+          "plain": "A change of car (B8.1.2) after genuine accident damage or a significant failure needing a new survival cell. The replacement must be the same design and similar in mass, inertia and function, with the same suspension set-up.",
+          "article": "Appendix B2 §11.1",
+          "page": 90,
+          "ambiguityRef": "AMB-SPARE-CHASSIS"
+        },
+        {
+          "id": "B2-12.1",
+          "category": "technicalDelegate",
+          "required": true,
+          "plain": "Required: as soon as covers come off under parc fermé, the team must connect the umbilical and start telemetry logging to check the car's ERS safety status.",
+          "article": "Appendix B2 §12.1",
+          "page": 90
+        },
+        {
+          "id": "B2-12.2",
+          "category": "technicalDelegate",
+          "plain": "Any other work requested by the Technical Delegate.",
+          "article": "Appendix B2 §12.2",
+          "page": 90
+        }
       ]
     }
   },
-
   "spareChassis": {
     "summary": "Changing to the spare chassis (a new survival cell).",
     "rules": [
@@ -280,105 +749,151 @@
         "requiresApproval": true,
         "approvalBy": "Technical Delegate (written request)",
         "article": "B8.1.1",
-        "page": 66
+        "page": 67
       },
       {
         "id": "CHASSIS-DEFINITION",
         "plain": "For this purpose a car is a survival cell with a power unit (or parts of one) installed, plus any other fitted components.",
         "article": "B8.1.2",
-        "page": 66
+        "page": 67
       },
       {
         "id": "CHASSIS-RESCRUTINEER",
         "plain": "After a survival cell change the team must complete a new scrutineering declaration for Technical Delegate approval.",
         "article": "B3.1.3",
-        "page": 26
+        "page": 27
       },
       {
         "id": "CHASSIS-USE-STANDARD",
-        "formats": ["standard"],
+        "formats": [
+          "standard"
+        ],
         "plain": "Standard format: a car scrutineered after the start of FP1 may not be used until the start of FP3. A car scrutineered after the start of FP3 may not be used until the Pit Lane exit opens before the Race, so it misses Qualifying.",
         "usableFrom": [
-          { "ifScrutineeredAfter": "FP1.start", "usableFrom": "FP3.start" },
-          { "ifScrutineeredAfter": "FP3.start", "usableFrom": "Race.pitExitOpen" }
+          {
+            "ifScrutineeredAfter": "FP1.start",
+            "usableFrom": "FP3.start"
+          },
+          {
+            "ifScrutineeredAfter": "FP3.start",
+            "usableFrom": "Race.pitExitOpen"
+          }
         ],
         "article": "B3.1.3a",
-        "page": 26
+        "page": 27
       },
       {
         "id": "CHASSIS-USE-ALTERNATIVE",
-        "formats": ["alternative"],
+        "formats": [
+          "alternative"
+        ],
         "plain": "Sprint format: a car scrutineered after the start of FP1 may not be used until the Pit Lane exit opens before the Sprint.",
         "usableFrom": [
-          { "ifScrutineeredAfter": "FP1.start", "usableFrom": "Sprint.pitExitOpen" }
+          {
+            "ifScrutineeredAfter": "FP1.start",
+            "usableFrom": "Sprint.pitExitOpen"
+          }
         ],
         "article": "B3.1.3b",
-        "page": 26
+        "page": 27
       },
       {
         "id": "CHASSIS-UNDER-PF",
         "plain": "Under parc fermé, a change of car is a permitted work only for genuine accident damage or a significant failure needing a new survival cell, and the replacement must match the original's design and suspension set-up.",
         "article": "Appendix B2 §11.1",
-        "page": 88,
-        "ambiguityRef": "AMB-SPARE-CHASSIS"
+        "page": 90,
+        "decisionRef": "AMB-SPARE-CHASSIS"
       },
       {
         "id": "NO-QUALI-TIME",
         "plain": "A driver who sets no lap time in Q1 is unclassified in Qualifying and is placed by the order of the last session in which all such drivers took part.",
         "article": "B2.4.3b",
-        "page": 22
+        "page": 23
       }
+    ],
+    "evidenceRefs": [
+      "EV-BCN-RP3"
     ]
   },
-
   "pitLaneStart": {
     "plain": "A pit-lane starter may not leave the garage until the Pit Lane exit closes before the formation lap, and lines up in the Fast Lane. Limited work (engine start, heating and cooling devices, driver comfort, wheels and tyres, front wing flap) is allowed there until 15 seconds before the formation lap.",
     "article": "B5.3",
-    "page": 35
+    "page": 36
   },
-
   "ambiguities": [
     {
       "id": "AMB-RP3-EXCESS",
       "article": "B9.5.1c",
       "issue": "The text says that if unrestricted time after FP2 (or SQ) exceeds 4 hours (or 3), the excess is 'added to the start' of RP3. It does not say whether this moves the start earlier (a longer RP3) or later.",
       "interpretationUsed": "RP3 starts earlier, so the unrestricted gap after FP2 is at most 4 hours (3 hours after SQ). This matches the purpose of limiting overnight work.",
-      "needsDecision": true
+      "needsDecision": false,
+      "status": "resolved",
+      "resolution": "RP3 starts earlier. FIA reports show RP3 starting 4 hours after FP2 ends whenever 14 hours before FP3 would leave a longer gap. Rule: RP3 start = earlier of (FP3 start - 14h) and (FP2 end + 4h); sprint format uses SQ end + 3h.",
+      "evidenceRefs": [
+        "EV-SPA-RP3",
+        "EV-AUS-RP3",
+        "EV-HUN-RP3",
+        "EV-AUT-RP3",
+        "EV-BCN-RP3",
+        "EV-CAN-RP3"
+      ],
+      "page": 71
     },
     {
       "id": "AMB-EXC-CONSECUTIVE",
       "article": "B9.5.3",
       "issue": "'May not be used consecutively during a single Competition' does not say which pairs count as consecutive: RP1 then RP2, RP2 then RP3, or any two at one event.",
       "interpretationUsed": "Only adjacent periods at the same event are blocked (RP1+RP2, RP2+RP3). RP1+RP3 is allowed.",
-      "needsDecision": true
+      "needsDecision": true,
+      "status": "open",
+      "resolution": "No FIA report or press coverage found that explains it, and no 2026 report shows a team using two exceptions at one event. Interpretation kept: adjacent periods at one event (RP1+RP2, RP2+RP3) are blocked. The options engine labels any option that relies on this.",
+      "page": 71
     },
     {
       "id": "AMB-EXC-SCOPE",
       "article": "B9.5.3",
       "issue": "The text does not say whether one exception covers the whole Restricted Period or part of it, or whether it is per team or per car. It also does not say how much work it unlocks.",
       "interpretationUsed": "One exception lifts the whole Restricted Period for the whole team (both cars) at that Competition.",
-      "needsDecision": true
+      "needsDecision": false,
+      "status": "resolved",
+      "resolution": "Per team, per period. Every FIA report counts a breach as one of the 'individual exceptions permitted for the team' for that Restricted Period, whichever car was worked on and however long personnel stayed. One exception therefore covers the whole period for both cars.",
+      "evidenceRefs": [
+        "EV-AUS-RP3",
+        "EV-AUT-RP2",
+        "EV-ABU-RP1",
+        "EV-QAT-RP1"
+      ],
+      "page": 71
     },
     {
       "id": "AMB-SEAL-FP2-EXCLUDED-PARTS",
       "article": "B3.4.1",
       "issue": "After FP2, the floor, nose, front wing and rear wing bodywork are excluded from the car that must be sealed. The text does not say outright that work on those parts may continue after sealing, but it is implied.",
       "interpretationUsed": "Jobs that only touch excluded parts may run after the car is sealed, but never inside RP3 without an exception.",
-      "needsDecision": true
+      "needsDecision": false,
+      "status": "resolved",
+      "resolution": "Settled from the text: B3.4.1 defines the car to be sealed without the floor, nose, front wing and rear wing bodywork, and no other article stops work outside a Restricted Period. Work on those parts may continue after the seal deadline until RP3 starts (at most 1 hour).",
+      "page": 30
     },
     {
       "id": "AMB-RACE-MORNING-END",
-      "article": "B3.4.3b, B5.2.2b",
+      "article": "B3.4.3b, B5.2.2b, B5.2.5",
       "issue": "No article sets an end time for race-morning work. Cars must leave for the grid while the Pit Lane exit is open (40 to 30 minutes before the formation lap), or else start from the Pit Lane.",
       "interpretationUsed": "Car ready deadline on race morning = Pit Lane exit opening (formation lap minus 40 minutes).",
-      "needsDecision": true
+      "needsDecision": false,
+      "status": "resolved",
+      "resolution": "Two thresholds from the text: ready target = Pit Lane exit opening (formation lap - 40 min, B5.2.2b); hard deadline = exit closing (formation lap - 30 min), after which the car can only start from the Pit Lane (B5.2.5).",
+      "page": 35
     },
     {
       "id": "AMB-B2-7-REPLACEMENT",
-      "article": "Appendix B2 §7, B3.5.4",
+      "article": "Appendix B2 §7 (Issue 9)",
       "issue": "Appendix B2 §7 allows 'repair' of genuine accident damage, but does not say whether this includes fitting a like-for-like new part without asking first. B3.5.4 says replacement parts need Technical Delegate approval and must match the original's design.",
       "interpretationUsed": "Accident-damage jobs under parc fermé are allowed, but any job that fits a replacement part is flagged 'needs Technical Delegate approval'.",
-      "needsDecision": true
+      "needsDecision": false,
+      "status": "resolved",
+      "resolution": "Issue 9 settles it: the Technical Delegate alone decides whether damage qualifies under Appendix B2 §7.1-7.4, 'and thus whether any repair or replacement work is permissible'. Scheduler: accident-damage jobs (repair or like-for-like replacement) need a Technical Delegate determination.",
+      "page": 89
     },
     {
       "id": "AMB-SPARE-CHASSIS",
@@ -387,14 +902,88 @@
       "interpretationUsed": "Spare chassis after FP3 starts = car misses Qualifying (unclassified, B2.4.3b). Pit-lane start only if the replacement breaks parc fermé conditions.",
       "needsDecision": false,
       "decision": "2026-12-13: follow the text. The demo and options engine model the spare chassis per B3.1.3a, not as a pit-lane start.",
-      "affectsDemoStory": true
+      "affectsDemoStory": true,
+      "status": "decided",
+      "resolution": "2026-12-13: follow the text. The demo and options engine model the spare chassis per B3.1.3a, not as a pit-lane start.",
+      "evidenceRefs": [
+        "EV-BCN-RP3"
+      ],
+      "page": 27
     },
     {
       "id": "AMB-CROSSREF-B3.4.1",
       "article": "B3.4.1a",
       "issue": "B3.4.1a calls RP3 'Article B9.5.3' and 'Article B9.5.1c.i.' in two places. RP3 is defined in B9.5.1c and its exceptions are in B9.5.3. This is a referencing inconsistency in the text, not a rule conflict.",
       "interpretationUsed": "Cite B9.5.1c for the RP3 window and B9.5.3 for exceptions.",
-      "needsDecision": false
+      "needsDecision": false,
+      "status": "noted",
+      "resolution": "Referencing inconsistency in the FIA text only; no rule impact.",
+      "page": 30
+    }
+  ],
+  "evidence": [
+    {
+      "id": "EV-SPA-RP3",
+      "event": "2026 Spanish Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, doc 26, 12 Sep 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_spanish_grand_prix_-_curfew.pdf",
+      "shows": "RP3 'commenced at 22:00 … four hours after the scheduled finish time of P2' and ended 3 hours before FP3: the gap limit moves the start earlier."
+    },
+    {
+      "id": "EV-AUS-RP3",
+      "event": "2026 Australian Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, doc 28, 7 Mar 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_australian_grand_prix_-_curfew.pdf",
+      "shows": "RP3 started at 21:00, 15.5 hours before FP3 (not 14). Counted as the team's first of four RP3 exceptions."
+    },
+    {
+      "id": "EV-HUN-RP3",
+      "event": "2026 Hungarian Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, 25 Jul 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_hungarian_grand_prix_-_curfew_0.pdf",
+      "shows": "RP3 started at 22:00, 14.5 hours before FP3 (FP2 ended 18:00): start moved 30 minutes earlier."
+    },
+    {
+      "id": "EV-AUT-RP3",
+      "event": "2026 Austrian Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, 27 Jun 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_curfew_0.pdf",
+      "shows": "RP3 started at 22:00, 14.5 hours before FP3. Two teams each used one RP3 exception."
+    },
+    {
+      "id": "EV-BCN-RP3",
+      "event": "2026 Barcelona-Catalunya Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, 13 Jun 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_barcelona-catalunya_grand_prix_-_curfew.pdf",
+      "shows": "RP3 started at 22:00, 14.5 hours before FP3. One team broke curfew to change a chassis on Friday night after FP1 and ran it from FP3 (consistent with B3.1.3a)."
+    },
+    {
+      "id": "EV-CAN-RP3",
+      "event": "2026 Canadian Grand Prix (sprint format)",
+      "document": "FIA Technical Delegate's report to the Stewards, 23 May 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_canadian_grand_prix_-_curfew.pdf",
+      "shows": "RP3 started at 20:14 and ended 3 hours before the Sprint: start moved earlier to keep the post-SQ gap at 3 hours."
+    },
+    {
+      "id": "EV-AUT-RP2",
+      "event": "2026 Austrian Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, 26 Jun 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_curfew.pdf",
+      "shows": "RP2 18h to 4h before FP1. Each team's breach counted as one of its five RP2 exceptions."
+    },
+    {
+      "id": "EV-ABU-RP1",
+      "event": "2026 Abu Dhabi Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, doc 11, 4 Dec 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_curfew.pdf",
+      "shows": "RP1 42h to 29h before FP1. Counted as the team's third of six RP1 exceptions."
+    },
+    {
+      "id": "EV-QAT-RP1",
+      "event": "2026 Qatar Grand Prix",
+      "document": "FIA Technical Delegate's report to the Stewards, doc 10, 27 Nov 2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_qatar_grand_prix_-_curfew.pdf",
+      "shows": "RP1 42h to 29h before FP1. Counted as the team's second of six RP1 exceptions."
     }
   ]
 }

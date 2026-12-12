@@ -31,6 +31,19 @@ describe('FIA rules file', () => {
     for (const ref of refs) expect(ids.has(ref), ref).toBe(true);
   });
 
+  it('only references evidence that exists', () => {
+    const ids = new Set(rules.evidence.map((e) => e.id));
+    const refs = JSON.stringify(rules).match(/"EV-[A-Z0-9-]+"/g) ?? [];
+    for (const ref of refs) expect(ids.has(ref.replaceAll('"', '')), ref).toBe(true);
+  });
+
+  it('marks every ambiguity with a status, and open ones as needing a decision', () => {
+    for (const a of rules.ambiguities) {
+      expect(['open', 'resolved', 'decided', 'noted'], a.id).toContain(a.status);
+      expect(a.needsDecision, a.id).toBe(a.status === 'open');
+    }
+  });
+
   it('has the 2026 curfew exception counts from B9.5.3', () => {
     expect(curfewExceptionsFor(2026)).toEqual({ RP1: 6, RP2: 5, RP3: 4 });
   });
@@ -44,6 +57,6 @@ describe('FIA rules file', () => {
   it('summarizes version and open decisions', () => {
     const s = summarizeRules();
     expect(s.version).toBe(rules.rulesFileVersion);
-    expect(s.openAmbiguities).toBeGreaterThan(0);
+    expect(s.openAmbiguities).toBe(rules.ambiguities.filter((a) => a.status === 'open').length);
   });
 });
