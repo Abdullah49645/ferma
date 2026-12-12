@@ -3,6 +3,10 @@ import { kvs } from '@forge/kvs';
 import { enc, forgeClient } from './atlassian/client';
 import type { DemoWeekend } from './domain/types';
 import { curfewExceptionsFor, summarizeRules } from './rules/rules';
+import { buildRulesView } from './rules/rulesView';
+import { curfewWindows } from './scheduler/curfew';
+import { generateDemoWeekend } from './demo/generateWeekend';
+import { OBJECT_TYPES, SCHEMA } from './seed/assetsModel';
 import { appliedComment, optionsFor, teamPlan, type AppliedChoice, type Choices } from './options/applied';
 import { demoNowOf, handleIssueEvent, KEYS, loadContext, replan, type DemoClock, type PlanEvent, type TriageItem } from './live';
 import { chooseFaultProject, listServiceProjects, NeedsProjectError, runSeedStep, STEPS, type SeedState } from './seed/seedDemo';
@@ -220,6 +224,89 @@ resolver.define('applyOption', async ({ payload, context }) => {
     }
   }
   return { applied: option.title, commented: keys.filter((k) => !failed.includes(k)), failed };
+});
+
+/** The Rules screen: every rule with its article, page and how Ferma uses it. */
+resolver.define('getRulesView', async () => buildRulesView());
+
+/** Jira administrators only: Setup changes affect everyone. */
+async function requireAdmin() {
+  const r = await forgeClient('user').request<{ permissions: Record<string, { havePermission: boolean }> }>('GET', '/rest/api/3/mypermissions?permissions=ADMINISTER');
+  if (!r.permissions.ADMINISTER?.havePermission) throw new Error('Only Jira administrators can change Ferma setup.');
+}
+
+/** Setup page: what Ferma is configured with (timetable, crew, templates, Assets mapping, fault project). */
+resolver.define('getSetup', async () => {
+  const [{ w, clock }, seed, faultProject] = await Promise.all([loadContext(), kvs.get<SeedState>(KEYS.seed), kvs.get<string>(KEYS.faultProject)]);
+  const seedInfo = {
+    completed: seed?.completed.length ?? 0,
+    total: STEPS.length,
+    done: seed?.completed.length === STEPS.length,
+    projectKey: seed?.projectKey ?? null,
+    lastError: seed?.lastError ?? null,
+  };
+  const assets = {
+    schemaName: SCHEMA.name,
+    schemaKey: SCHEMA.key,
+    schemaId: seed?.schemaId ?? null,
+    types: OBJECT_TYPES.map((t) => ({
+      name: t.name,
+      description: t.description,
+      typeId: seed?.typeIds?.[t.name] ?? null,
+      attributes: t.attributes.map((a) => a.name),
+      objects: Object.keys(seed?.objectKeys ?? {}).filter((id) => objectTypeOfId(id) === t.name).length,
+    })),
+  };
+  if (!w) return { seed: seedInfo, faultProject: faultProject ?? null, assets, weekend: null };
+  return {
+    seed: seedInfo,
+    faultProject: faultProject ?? seed?.projectKey ?? null,
+    assets,
+    weekend: {
+      event: { name: w.event.name, circuit: w.event.circuit, format: w.event.format, season: w.event.season, trackTimeZone: w.event.trackTimeZone, homeTimeZone: w.event.homeTimeZone },
+      sessions: w.event.sessions,
+      curfewWindows: curfewWindows(w.event),
+      demoNow: clock ? demoNowOf(clock) : null,
+      team: { name: w.team.name, curfewExceptionsUsed: w.team.curfewExceptionsUsed, spareChassisBuildMin: w.team.spareChassisBuildMin ?? 360 },
+      cars: w.cars.map((c) => ({ id: c.id, number: c.number, chassis: w.chassis.find((x) => x.id === c.chassisId)?.serial ?? '' })),
+      mechanics: w.mechanics,
+      faultTypes: w.faultTypes,
+      partTypes: w.partTypes,
+      addedFaults: w.faults.filter((f) => f.id.startsWith('f-jsm-')).map((f) => f.issueKey),
+    },
+  };
+});
+
+/** Ferma ids look like "car-23", "ch-02", "pt-floor", "pa-034". */
+function objectTypeOfId(id: string): string {
+  if (id.startsWith('car-')) return 'Car';
+  if (id.startsWith('ch-')) return 'Chassis';
+  if (id.startsWith('pt-')) return 'Part Type';
+  return 'Part';
+}
+
+resolver.define('setFaultProject', async ({ payload }) => {
+  await requireAdmin();
+  const { projectKey } = payload as { projectKey: string };
+  await kvs.set(KEYS.faultProject, projectKey);
+  return { projectKey };
+});
+
+/**
+ * Puts the demo back to its start: the generated weekend with the requests the seeder logged, a fresh demo
+ * clock, and no applied options, re-plans or triage. Requests added later stay in Jira; Ferma lists them.
+ */
+resolver.define('resetDemo', async () => {
+  await requireAdmin();
+  const seed = await kvs.get<SeedState>(KEYS.seed);
+  if (!seed || seed.completed.length !== STEPS.length) throw new Error('Load the demo weekend first.');
+  const { w } = await loadContext();
+  const added = (w?.faults ?? []).filter((f) => f.id.startsWith('f-jsm-') && f.status !== 'resolved').map((f) => f.issueKey);
+  const fresh = generateDemoWeekend();
+  await kvs.set(KEYS.weekend, { ...fresh, faults: fresh.faults.map((f) => ({ ...f, issueKey: seed.faultIssues[f.id] ?? null })) });
+  await kvs.set<DemoClock>(KEYS.clock, { demoStart: fresh.now, realStart: new Date().toISOString() });
+  await Promise.all([KEYS.choices, KEYS.planState, KEYS.events, KEYS.triage].map((k) => kvs.delete(k)));
+  return { reset: true, stillOpenInJira: added };
 });
 
 export const handler = resolver.getDefinitions();

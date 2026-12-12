@@ -12,6 +12,13 @@ modules:
         function: resolver
       title: Ferma plan
       icon: resource:icons;ferma.svg
+  jira:adminPage:
+    - key: ferma-setup
+      resource: setup
+      resolver:
+        function: resolver
+      title: Ferma setup
+      useAsConfig: true
   jira:entityProperty:
     - key: ferma-fault-property
       entityType: issue
@@ -39,6 +46,8 @@ resources:
     path: static/ui/build/board
   - key: fault-panel
     path: static/ui/build/fault-panel
+  - key: setup
+    path: static/ui/build/setup
   - key: icons
     path: static/icons
 permissions:

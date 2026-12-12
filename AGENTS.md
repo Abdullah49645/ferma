@@ -47,12 +47,15 @@ src/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
     rules.ts              Typed loader for the rules file
     rules.test.ts         Checks article references, evidence and ambiguity links
-static/ui/                Custom UI (React + Vite + TypeScript), one project, two builds
-  src/board/              Weekend Board (jira:globalPage): car cards, Timeline.tsx (mechanic lanes), OptionsDrawer.tsx
+    rulesView.ts          Rules screen data: every rule in plain words, its article and page, and how Ferma uses it (enforced, options, reference)
+static/ui/                Custom UI (React + Vite + TypeScript), one project, three builds (vite --mode board | fault-panel | setup)
+  src/board/              Weekend Board (jira:globalPage): tabs Weekend (car cards, Timeline.tsx, OptionsDrawer.tsx) and Rules (RulesPage.tsx)
+  src/setup/              Ferma setup (jira:adminPage, also the app's configure page): demo load/reset, fault project, timetable, crew, job templates, Assets mapping
   src/fault-panel/        Fault panel (jira:issuePanel, shown on JSM requests)
-  src/shared/             Shared components and helpers
+  src/shared/             Shared components and helpers (SetupDemo.tsx: the Load demo weekend flow, used by the board and Setup)
   build/board/            Build output (git-ignored), served as Forge resource "board"
   build/fault-panel/      Build output (git-ignored), served as Forge resource "fault-panel"
+  build/setup/            Build output (git-ignored), served as Forge resource "setup"
 ```
 
 Where data lives: cars, chassis, parts and spares in Assets; faults as JSM requests; templates, mechanics, timetable, plans and duration history in Forge SQL; settings in Forge storage.
@@ -68,7 +71,9 @@ Seeder notes (learned on the dev site):
 
 Live re-planning: the `ferma-fault-intake` trigger (avi:jira:created/updated:issue) adds new requests in the fault project as faults and resolves faults whose request is done, then re-plans at the demo time. The plan state (`plan:state`: plannedAt + locked jobs) lives in Forge storage; reloading the demo weekend clears it with choices, events and triage. The board polls every 30 s and has "Re-plan now" and "Log a test fault for car 2" (creates a real JSM request).
 
-Planned (not built yet): Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
+Setup page: "Reset the demo to its start" (`resetDemo`, Jira admins only) regenerates the weekend with the seeded request keys, restarts the demo clock and clears choices, plan state, events and triage; requests added later stay open in Jira and are listed. `setFaultProject` (admins only) saves `settings:faultProjectKey`. The page is read-only for timetable, mechanics, templates and Assets; editing them is not built.
+
+Planned (not built yet): Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, editing setup data.
 
 ## Commands
 

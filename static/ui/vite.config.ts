@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
 // One project, one build per Forge resource: `vite build --mode board` -> build/board, etc.
-const ENTRIES = ['board', 'fault-panel'] as const;
+const ENTRIES = ['board', 'fault-panel', 'setup'] as const;
 
 export default defineConfig(({ mode }) => {
   const entry = (ENTRIES as readonly string[]).includes(mode) ? mode : 'board';
