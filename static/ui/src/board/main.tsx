@@ -13,6 +13,7 @@ import Spinner from '@atlaskit/spinner';
 import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives';
 import { enableJiraTheme } from '../shared/theme';
 import { useInvoke } from '../shared/useStatus';
+import { HeadroomChip } from '../shared/Headroom';
 
 interface Status {
   rules: { version: string; sourceTitle: string; sourceIssue: number };
@@ -30,11 +31,26 @@ interface WeekendSummary {
   event: { name: string; trackTimeZone: string; homeTimeZone: string; sessions: { id: string; start: string; end: string }[] };
   team: string;
   demoNow: string;
-  cars: { id: string; number: number; chassis: string; openFaults: number }[];
+  plannedAt: string;
+  cars: {
+    id: string;
+    number: number;
+    chassis: string;
+    openFaults: number;
+    plan: {
+      readyAt: string;
+      nextSession: { id: string; start: string } | null;
+      headroomMin: number | null;
+      criticalPathMin: number;
+      blocker: string | null;
+    } | null;
+  }[];
   inbox: { id: string; issueKey: string | null; carNumber?: number; summary: string; severity: string; loggedAt: string }[];
 }
 
 const tabular = { fontVariantNumeric: 'tabular-nums' } as const;
+
+const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`);
 
 const trackTime = (iso: string, tz: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(new Date(iso));
@@ -199,16 +215,35 @@ function WeekendBoard({ w }: { w: WeekendSummary }) {
         {w.cars.map((c) => (
           <Box key={c.id} xcss={cardStyle}>
             <Stack space="space.100">
-              <Heading size="medium">Car {c.number}</Heading>
+              <Inline space="space.150" alignBlock="center" spread="space-between">
+                <Heading size="medium">Car {c.number}</Heading>
+                {c.plan?.headroomMin != null && <HeadroomChip minutes={c.plan.headroomMin} />}
+              </Inline>
               <Text color="color.text.subtle">Chassis {c.chassis}</Text>
               <Text>
                 <span style={tabular}>{c.openFaults}</span> open {c.openFaults === 1 ? 'fault' : 'faults'}
+                {c.plan && c.openFaults > 0 && (
+                  <>
+                    {' · '}ready <span style={tabular} title={trackTime(c.plan.readyAt, w.event.homeTimeZone) + ' home time'}>{trackTime(c.plan.readyAt, tz)}</span>
+                    {' · '}critical path <span style={tabular}>{duration(c.plan.criticalPathMin)}</span>
+                  </>
+                )}
               </Text>
-              <Text color="color.text.subtlest">Headroom appears once the scheduler is in.</Text>
+              {c.plan?.headroomMin != null && c.plan.nextSession && (
+                <Text color="color.text.subtle">
+                  {c.plan.headroomMin >= 0 ? 'Makes' : 'Misses'} {c.plan.nextSession.id} at{' '}
+                  <span style={tabular}>{trackTime(c.plan.nextSession.start, tz)}</span>
+                </Text>
+              )}
+              {c.plan?.blocker && <Text color="color.text.subtlest">{c.plan.blocker}</Text>}
+              {!c.plan && <Text color="color.text.subtlest">No plan yet.</Text>}
             </Stack>
           </Box>
         ))}
       </Inline>
+      <Text size="small" color="color.text.subtlest">
+        Plan made at <span style={tabular}>{trackTime(w.plannedAt, tz)}</span> by the deterministic scheduler.
+      </Text>
       <Stack space="space.100">
         <Heading size="small">Fault inbox</Heading>
         {w.inbox.length === 0 && <Text>Both cars clear.</Text>}

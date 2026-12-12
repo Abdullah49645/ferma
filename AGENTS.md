@@ -31,6 +31,11 @@ src/
     assetsModel.ts        Assets schema Ferma creates: Chassis, Car, Part Type, Part (+ "Ferma ID" for idempotency)
     seedDemo.ts           "Load demo weekend": short idempotent steps (Assets schema, types, objects, chosen JSM project, requests, storage)
     seedDemo.test.ts      Runs the seeder against an in-memory fake of the Assets and JSM APIs
+  scheduler/
+    schedule.ts           Deterministic scheduler: open faults -> jobs -> plan (start, mechanics, spare, why), ready time, headroom, critical path
+    curfew.ts             Restricted Period windows for an event, from the rules file
+    types.ts              Plan types and options (forced spares, curfew exceptions, learned durations)
+    schedule.test.ts      Demo story (-18 / +6), hand-built cases for contention, curfew, missing spares, cycles
   rules/
     fia-2026-sporting.json  FIA rules the scheduler obeys (see "FIA rules" below)
     rules.ts              Typed loader for the rules file
@@ -54,7 +59,7 @@ Seeder notes (learned on the dev site):
 - Request type preference for faults: fault, broken hardware, problem, incident, report, issue, help.
 - Fault requests carry an indexed `ferma` issue property (manifest `jira:entityProperty`) so the seeder can find them again.
 
-Planned (not built yet): `src/scheduler/` (deterministic scheduler), `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
+Planned (not built yet): `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
 
 ## Commands
 
@@ -101,6 +106,8 @@ All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm u
 ## Scheduler: no LLM
 
 The scheduling path (job ordering, mechanic assignment, ready times, critical path, options and their costs) is deterministic and explainable. No LLM call anywhere in it. The same inputs always give the same plan, and every scheduled job records why it sits where it does (waiting for a mechanic, a spare, a preceding job, or a curfew window). Rovo may read the plan and call actions, but never computes it.
+
+How it works (`src/scheduler/schedule.ts`): serial list scheduling. The eligible job with the longest remaining chain goes next (ties: severity, logged time, id). It starts at the earliest time when its predecessors are done, its spare is at the car, enough mechanics with the skill are free for the whole job (own crew first, then shared) and it overlaps no Restricted Period not covered by an exception. Jobs are not split. Spares: earliest-available free part of the type; another car's cover only through `spareAssignments`. A job that can't be placed goes to `unscheduled` with a reason and the car's headroom is null. Until live re-planning lands, the plan is made at the demo clock's start (`plannedAt`) so it does not drift.
 
 ## UI principles
 

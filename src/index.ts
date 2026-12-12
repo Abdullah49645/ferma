@@ -3,6 +3,8 @@ import { kvs } from '@forge/kvs';
 import { forgeClient } from './atlassian/client';
 import type { DemoWeekend } from './domain/types';
 import { summarizeRules } from './rules/rules';
+import { schedule } from './scheduler/schedule';
+import type { Plan } from './scheduler/types';
 import { chooseFaultProject, listServiceProjects, NeedsProjectError, runSeedStep, STEPS, type SeedState } from './seed/seedDemo';
 
 const KEYS = { seed: 'seed:state', weekend: 'demo:weekend', clock: 'demo:clock', faultProject: 'settings:faultProjectKey' } as const;
@@ -61,12 +63,20 @@ resolver.define('seedStep', async ({ payload, context }) => {
   }
 });
 
+/**
+ * The current plan. Until live re-planning lands, it is made at the moment the demo faults came in (the demo
+ * clock's start), so it does not drift as the clock runs.
+ */
+const planFor = (w: DemoWeekend): Plan => schedule({ ...w, now: w.now });
+
 resolver.define('getWeekendSummary', async () => {
   const w = await kvs.get<DemoWeekend>(KEYS.weekend);
   const clock = await kvs.get<DemoClock>(KEYS.clock);
   if (!w || !clock) return null;
   const demoNow = new Date(Date.parse(clock.demoStart) + (Date.now() - Date.parse(clock.realStart))).toISOString();
+  const plan = planFor(w);
   return {
+    plannedAt: plan.plannedAt,
     event: { name: w.event.name, trackTimeZone: w.event.trackTimeZone, homeTimeZone: w.event.homeTimeZone, sessions: w.event.sessions },
     team: w.team.name,
     demoNow,
@@ -75,6 +85,7 @@ resolver.define('getWeekendSummary', async () => {
       number: c.number,
       chassis: w.chassis.find((ch) => ch.id === c.chassisId)?.serial ?? '',
       openFaults: w.faults.filter((f) => f.carId === c.id && f.status !== 'resolved').length,
+      plan: plan.cars.find((p) => p.carId === c.id) ?? null,
     })),
     inbox: w.faults
       .filter((f) => f.status === 'open')
@@ -88,7 +99,23 @@ resolver.define('getFaultContext', async ({ context }) => {
   const issue = (context.extension as { issue?: { key?: string } } | undefined)?.issue;
   const w = await kvs.get<DemoWeekend>(KEYS.weekend);
   const fault = w?.faults.find((f) => f.issueKey === issue?.key) ?? null;
-  return { issueKey: issue?.key ?? null, fault, rules: summarizeRules() };
+  if (!w || !fault) return { issueKey: issue?.key ?? null, fault, rules: summarizeRules() };
+  const plan = planFor(w);
+  const car = w.cars.find((c) => c.id === fault.carId)!;
+  const carPlan = plan.cars.find((c) => c.carId === fault.carId)!;
+  const name = (id: string) => w.mechanics.find((m) => m.id === id)?.name ?? id;
+  return {
+    issueKey: issue?.key ?? null,
+    fault: { ...fault, carNumber: car.number, status: fault.status },
+    trackTimeZone: w.event.trackTimeZone,
+    homeTimeZone: w.event.homeTimeZone,
+    car: { number: car.number, headroomMin: carPlan.headroomMin, nextSession: carPlan.nextSession, readyAt: carPlan.readyAt },
+    jobs: plan.jobs
+      .filter((j) => j.faultId === fault.id)
+      .map((j) => ({ ...j, mechanics: j.mechanicIds.map(name) })),
+    unscheduled: plan.unscheduled.filter((u) => u.id.startsWith(`${fault.id}/`)),
+    rules: summarizeRules(),
+  };
 });
 
 export const handler = resolver.getDefinitions();
