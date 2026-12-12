@@ -5,7 +5,7 @@ vi.mock('@forge/api', () => ({ default: {}, assumeTrustedRoute: (p: string) => p
 import { ApiError, type Method, type ProductClient } from '../atlassian/client';
 import type { DemoWeekend } from '../domain/types';
 import { generateDemoWeekend } from '../demo/generateWeekend';
-import { runSeedStep, STEPS, type SeedState } from './seedDemo';
+import { pickFermaDesk, runSeedStep, STEPS, type SeedState } from './seedDemo';
 
 /** In-memory stand-in for the Assets and JSM REST APIs: just enough behaviour for the seeder. */
 function fakeSite(opts: { appMayCreateProject?: boolean } = {}) {
@@ -168,5 +168,13 @@ import { OBJECT_TYPES } from './assetsModel';
 describe('Assets model', () => {
   it('keeps object type descriptions within the Assets 70-character limit', () => {
     for (const t of OBJECT_TYPES) expect(t.description.length, t.name).toBeLessThanOrEqual(70);
+  });
+});
+
+describe('Ferma project lookup', () => {
+  it('prefers key FERMA, then a project named Ferma…', () => {
+    expect(pickFermaDesk([{ projectKey: 'IT' }, { projectKey: 'FRM', projectName: 'Ferma Race Faults' }])?.projectKey).toBe('FRM');
+    expect(pickFermaDesk([{ projectKey: 'FRM', projectName: 'Ferma Race Faults' }, { projectKey: 'FERMA' }])?.projectKey).toBe('FERMA');
+    expect(pickFermaDesk([{ projectKey: 'FX', projectName: 'Fermat support' }])).toBeUndefined();
   });
 });

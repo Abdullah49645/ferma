@@ -34,6 +34,9 @@ resources:
   - key: icons
     path: static/icons
 permissions:
+  content:
+    styles:
+      - 'unsafe-inline'
   scopes:
     - storage:app
     - read:jira-work

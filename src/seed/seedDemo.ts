@@ -20,6 +20,9 @@ export const PROJECT_TEMPLATES = [
   'com.atlassian.servicedesk:next-gen-it-service-desk',
 ];
 
+/** Request types that fit a car fault, best first. */
+const REQUEST_TYPE_PREFERENCE = [/fault/i, /broken hardware/i, /problem/i, /incident/i, /report/i, /issue/i, /help/i];
+
 export const STEPS = ['schema', 'types', 'chassis', 'partTypes', 'cars', 'parts', 'project', 'requests', 'store'] as const;
 export type StepName = (typeof STEPS)[number];
 
@@ -34,6 +37,8 @@ export interface SeedState {
   /** Ferma id (e.g. "car-23", "pa-034") -> Assets object key (e.g. "FERMA-12"). */
   objectKeys: Record<string, string>;
   serviceDeskId?: string;
+  /** Key of the JSM project faults go to (FERMA when the seeder created it, or an admin-made Ferma project). */
+  projectKey?: string;
   requestTypeId?: string;
   /** Ferma fault id -> JSM issue key. */
   faultIssues: Record<string, string>;
@@ -199,14 +204,16 @@ const STEP_IMPL: Record<StepName, StepImpl> = {
     const desk = await findServiceDesk(app, user);
     if (desk) {
       state.serviceDeskId = desk.id;
+      state.projectKey = desk.projectKey;
       const types = await app.request<{ values: { id: string; name: string }[] }>(
         'GET',
         `/rest/servicedeskapi/servicedesk/${enc(desk.id)}/requesttype?limit=100`,
       );
-      if (!types.values.length) return { pending: `Waiting for JSM to set up request types in ${PROJECT.key}…` };
-      const preferred = types.values.find((t) => /fault|problem|incident|report|issue|help/i.test(t.name)) ?? types.values[0];
+      if (!types.values.length) return { pending: `Waiting for JSM to set up request types in ${desk.projectKey}…` };
+      const preferred =
+        REQUEST_TYPE_PREFERENCE.map((re) => types.values.find((t) => re.test(t.name))).find(Boolean) ?? types.values[0];
       state.requestTypeId = preferred.id;
-      return `JSM project ${PROJECT.key} ready; faults use request type "${preferred.name}".`;
+      return `JSM project ${desk.projectKey} ready; faults use request type "${preferred.name}".`;
     }
 
     const existing = await getProject(app, user);
@@ -245,13 +252,13 @@ const STEP_IMPL: Record<StepName, StepImpl> = {
   },
 
   async requests({ app, user, accountId }, state, w) {
-    Object.assign(state.faultIssues, await findExistingFaultIssues(app));
+    Object.assign(state.faultIssues, await findExistingFaultIssues(app, state.projectKey ?? PROJECT.key));
     const open = w.faults.filter((f) => f.status !== 'resolved' && !state.faultIssues[f.id]);
     for (const f of open) {
       const key = await createFaultRequest(app, user, accountId, state, w, f);
       state.faultIssues[f.id] = key;
     }
-    return `Logged ${Object.keys(state.faultIssues).length} open faults in ${PROJECT.key}.`;
+    return `Logged ${Object.keys(state.faultIssues).length} open faults in ${state.projectKey ?? PROJECT.key}.`;
   },
 
   async store(deps, state, w) {
@@ -374,8 +381,8 @@ async function findObjectsByFermaId(app: ProductClient, state: SeedState, typeNa
 }
 
 /** Fault requests already in JSM, found by the indexed "ferma" issue property (manifest jira:entityProperty). */
-async function findExistingFaultIssues(app: ProductClient): Promise<Record<string, string>> {
-  const jql = `project = ${PROJECT.key} AND issue.property[ferma].faultId IS NOT EMPTY`;
+async function findExistingFaultIssues(app: ProductClient, projectKey: string): Promise<Record<string, string>> {
+  const jql = `project = ${projectKey} AND issue.property[ferma].faultId IS NOT EMPTY`;
   const res = await app.request<{ issues?: { key: string; properties?: { ferma?: { faultId?: string } } }[] }>(
     'GET',
     `/rest/api/3/search/jql?jql=${enc(jql)}&fields=summary&properties=ferma&maxResults=100`,
@@ -388,11 +395,19 @@ async function findExistingFaultIssues(app: ProductClient): Promise<Record<strin
   return found;
 }
 
-async function findServiceDesk(app: ProductClient, user: ProductClient): Promise<{ id: string } | undefined> {
+/** The Ferma service project: key FERMA, or one an admin made with a name starting "Ferma" (e.g. key FRM). */
+export function pickFermaDesk<T extends { projectKey: string; projectName?: string }>(desks: T[]): T | undefined {
+  return desks.find((d) => d.projectKey === PROJECT.key) ?? desks.find((d) => /^ferma\b/i.test(d.projectName ?? ''));
+}
+
+async function findServiceDesk(app: ProductClient, user: ProductClient): Promise<{ id: string; projectKey: string } | undefined> {
   for (const client of [app, user]) {
     try {
-      const desks = await client.request<{ values: { id: string; projectKey: string }[] }>('GET', '/rest/servicedeskapi/servicedesk?limit=100');
-      const desk = desks.values.find((d) => d.projectKey === PROJECT.key);
+      const desks = await client.request<{ values: { id: string; projectKey: string; projectName?: string }[] }>(
+        'GET',
+        '/rest/servicedeskapi/servicedesk?limit=100',
+      );
+      const desk = pickFermaDesk(desks.values);
       if (desk) return desk;
     } catch (e) {
       if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) throw e;

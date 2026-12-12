@@ -50,7 +50,8 @@ Seeder notes (learned on the dev site):
 - Attribute codes: type 0 with defaultTypeId (0 Text, 1 Integer, 6 DateTime, 10 Select); type 1 = reference (typeValue = target object type id, additionalValue = reference type id).
 - Object type descriptions are limited to 70 characters.
 - `icon/global` and `config/referencetype` return 401 for the app; the seeder falls back to icons and reference types used by existing schemas.
-- Creating a JSM project via `POST /rest/api/3/project` failed on the dev site: the templates tried don't exist there, and one produced a service_desk project with no service desk. Open question, see the brief's day 2 notes.
+- Creating a JSM project via `POST /rest/api/3/project` failed on the dev site: the templates tried don't exist there, and one produced a service_desk project with no service desk. The seeder therefore uses a service project with key FERMA or a name starting "Ferma" (dev site: "Ferma Race Faults", key FRM, made in the Jira UI). Whether to add a project picker in Setup for judges is still open.
+- Request type preference for faults: fault, broken hardware, problem, incident, report, issue, help.
 - Fault requests carry an indexed `ferma` issue property (manifest `jira:entityProperty`) so the seeder can find them again.
 
 Planned (not built yet): `src/scheduler/` (deterministic scheduler), `src/options/` (options engine), Forge SQL migrations, Rovo agent and actions, `rovo:mcp`, Setup admin page, Rules page.
@@ -104,7 +105,8 @@ The scheduling path (job ordering, mechanic assignment, ready times, critical pa
 ## UI principles
 
 - Build on Atlassian Design System: `@atlaskit/tokens` and `@atlaskit/*` components. It must look native in Jira, in light and dark mode. Use tokens, not hard-coded colours.
-- One number leads every screen: **headroom** = next session start minus predicted ready time. Positive is green ("+6 min"), within 10 minutes is amber, negative is red ("−18 min"). Nothing else uses those three colours.
+- Custom UI needs `permissions.content.styles: ['unsafe-inline']` in the manifest (Atlassian components inject styles) and `enableJiraTheme()` from `static/ui/src/shared/theme.ts` (colour from Jira plus spacing, shape and typography tokens). Without either, layouts collapse.
+- One number leads every screen: **headroom** = next session start minus predicted ready time. Positive is green ("+6 min"), within 10 minutes is amber, negative is red ("−18 min"). Nothing else uses those three colours (severity, status and other lozenges use neutral appearances: default, new, inprogress).
 - Time runs left to right, with "now" and the session start as the two fixed lines.
 - Every scheduled job can explain itself on hover or click.
 - Tabular figures for all times and durations. Show track local time, with the team's home time on hover.

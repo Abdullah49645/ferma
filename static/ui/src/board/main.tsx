@@ -146,7 +146,10 @@ function WeekendBoard({ w }: { w: WeekendSummary }) {
         {w.inbox.map((f) => (
           <Inline key={f.id} space="space.150" alignBlock="center">
             <span style={tabular}>{trackTime(f.loggedAt, tz)}</span>
-            <Lozenge appearance={f.severity === 'critical' ? 'removed' : f.severity === 'major' ? 'moved' : 'default'}>{f.severity}</Lozenge>
+            {/* Neutral styles only: green, amber and red are reserved for headroom. */}
+            <Lozenge appearance={f.severity === 'minor' ? 'default' : 'new'} isBold={f.severity === 'critical'}>
+              {f.severity}
+            </Lozenge>
             <Text weight="bold">Car {f.carNumber}</Text>
             <Text>{f.summary}</Text>
             {f.issueKey && <Text color="color.text.subtlest">{f.issueKey}</Text>}
