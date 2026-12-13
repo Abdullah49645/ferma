@@ -15,6 +15,7 @@ Full product brief: [BRIEF.md](BRIEF.md). Deadline: Dec 22, 2026, 12:00 pm PT.
 manifest.yml              Forge manifest: modules, resources, permissions
 .nvmrc                    Node version for local work and the Forge CLI
 static/icons/             Icon for the issue panel
+PRIVACY.md, TERMS.md      Privacy policy and terms linked from the installation page
 package.json              Backend deps and all npm scripts (run everything from the root)
 tsconfig.json             TypeScript config for the backend (src/)
 src/
@@ -80,6 +81,8 @@ Setup page: "Reset the demo to its start" (`resetDemo`, Jira admins only) regene
 
 Rovo: `rovo:agent` "Ferma" with five read-only `action` modules (`ferma-weekend-status`, `ferma-car-options`, `ferma-what-if-borrow`, `ferma-explain-fault`, `ferma-find-rules`), each a function `rovo-*` exported from `src/index.ts`. The same actions are the tools of the `rovo:mcp` module `ferma-mcp`. `app.rovo` (tag, description, keywords) is required with `rovo:mcp`. Actions return the scheduler's numbers; the agent prompt forbids computing them and cannot apply options (people apply them on the board). Rovo must be activated on the site for the agent to appear; it is on the Codegeist dev site (one-atlas-lwxc.atlassian.net, until 2027-03-12, fault project FRM).
 
+Distribution: production is shared with anyone via the installation link in the developer console (Manage > Distribution, Jira). The link installs the latest production deployment, so redeploy production after every change judges should see. Support contact, privacy policy and terms point to the GitHub repo (issues, PRIVACY.md, TERMS.md); those links work once the repo is public.
+
 Planned (not built yet): Forge SQL migrations, editing setup data.
 
 ## Commands
@@ -98,6 +101,7 @@ All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm u
 | Deploy to development | `npm run build && npx forge deploy -e development` |
 | Install on the dev site | `npx forge install -e development --product jira --site <your-site>.atlassian.net` |
 | Upgrade an install after adding scopes | `npx forge install --upgrade -e development --product jira --site <your-site>.atlassian.net` |
+| Deploy for judges (the installation link installs production) | `npm run build && npx forge deploy -e production` |
 | Codegeist dev site (free, with Rovo, 90 days) | `npx forge site provision`, then `npx forge install --demo-site -e development --product jira` |
 | Tunnel (live backend reload) | `npx forge tunnel` (UI: `npm run dev:board` in a second terminal, then reload Jira) |
 

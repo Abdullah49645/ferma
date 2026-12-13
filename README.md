@@ -108,6 +108,10 @@ For a free site with Rovo: `npx forge site provision`, then `npx forge install -
 
 The repo layout, conventions and design rules are in [AGENTS.md](AGENTS.md). The product brief is in [BRIEF.md](BRIEF.md).
 
+## Privacy and terms
+
+Ferma stores data only on Atlassian's platform in your site and sends nothing outside Atlassian. See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Abdullah Bin Saad
