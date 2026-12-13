@@ -5,10 +5,10 @@ vi.mock('@forge/api', () => ({ default: {}, assumeTrustedRoute: (p: string) => p
 import { ApiError, type Method, type ProductClient } from '../atlassian/client';
 import type { DemoWeekend } from '../domain/types';
 import { generateDemoWeekend } from '../demo/generateWeekend';
-import { NeedsProjectError, pickFermaDesk, runSeedStep, STEPS, type SeedState } from './seedDemo';
+import { ASSETS_FORBIDDEN, NeedsProjectError, pickFermaDesk, runSeedStep, STEPS, type SeedState } from './seedDemo';
 
 /** In-memory stand-in for the Assets and JSM REST APIs: just enough behaviour for the seeder. */
-function fakeSite(opts: { desks?: { id: string; projectKey: string; projectName?: string }[]; chosenKey?: string } = {}) {
+function fakeSite(opts: { desks?: { id: string; projectKey: string; projectName?: string }[]; chosenKey?: string; assetsRefusesApp?: boolean; noUserToken?: boolean } = {}) {
   let nextId = 100;
   const id = () => String(nextId++);
   const schemas: { id: string; objectSchemaKey: string }[] = [];
@@ -23,7 +23,11 @@ function fakeSite(opts: { desks?: { id: string; projectKey: string; projectName?
   const handler = (actor: 'app' | 'user'): ProductClient => ({
     async request<T>(method: Method, path: string, body?: any): Promise<T> {
       calls.push(`${actor} ${method} ${path.split('?')[0]}`);
+      if (opts.noUserToken && actor === 'user') throw new Error('Authentication Required');
       const p = path.replace(/^\/jsm\/assets\/workspace\/ws-1\/v1/, '/A');
+      if (opts.assetsRefusesApp && actor === 'app' && p === '/A/objectschema/create') {
+        throw new ApiError(method, path, 403, '{"errorMessages":["Sorry, you do not have permission to perform this action."]}');
+      }
       const r = (v: unknown) => v as T;
       if (p === '/rest/servicedeskapi/assets/workspace') return r({ values: [{ workspaceId: 'ws-1' }] });
       if (p === '/A/objectschema/list') return r({ values: schemas });
@@ -95,6 +99,32 @@ describe('demo seeder', () => {
     expect(Object.keys(site.issues)).toHaveLength(open.length);
     expect(Object.keys(site.props)).toHaveLength(open.length);
     expect(site.weekend!.faults.filter((f) => f.issueKey).map((f) => f.id).sort()).toEqual(open.map((f) => f.id).sort());
+  });
+
+  it('creates Assets as the admin when the site refuses the app, and stays on the admin for later steps', async () => {
+    const site = fakeSite({ assetsRefusesApp: true });
+    await runAll(site);
+    expect(site.state!.completed).toEqual([...STEPS]);
+    expect(site.state!.assetsAsUser).toBe(true);
+    expect(site.calls).toContain('user POST /jsm/assets/workspace/ws-1/v1/objectschema/create');
+    const afterSwitch = site.calls.slice(site.calls.indexOf('user POST /jsm/assets/workspace/ws-1/v1/objectschema/create'));
+    expect(afterSwitch.filter((c) => c.startsWith('app ') && c.includes('/jsm/assets/'))).toEqual([]);
+    expect(site.objects).toHaveLength(w.chassis.length + w.partTypes.length + w.cars.length + w.parts.length);
+  });
+
+  it('says how to fix Assets permissions when the app is refused and no user token is available', async () => {
+    const site = fakeSite({ assetsRefusesApp: true, noUserToken: true });
+    await expect(runSeedStep(site.deps)).rejects.toThrow(ASSETS_FORBIDDEN);
+    expect(site.state!.assetsAsUser).toBeUndefined();
+    expect(site.state!.lastError).toBe(ASSETS_FORBIDDEN);
+  });
+
+  it('goes back to the app when a saved switch to the admin no longer has a user token', async () => {
+    const site = fakeSite({ noUserToken: true });
+    await site.deps.save({ version: 1, completed: [], typeIds: {}, attrIds: {}, objectKeys: {}, faultIssues: {}, assetsAsUser: true });
+    await runSeedStep(site.deps);
+    expect(site.state!.completed).toEqual([STEPS[0]]);
+    expect(site.state!.assetsAsUser).toBeUndefined();
   });
 
   it('prefers a fault-like request type in the Ferma project', async () => {

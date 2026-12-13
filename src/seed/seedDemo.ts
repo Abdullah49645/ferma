@@ -1,4 +1,4 @@
-import { ApiError, enc, type ProductClient } from '../atlassian/client';
+import { ApiError, enc, withFallbackOn403, type ProductClient } from '../atlassian/client';
 import type { DemoWeekend, Fault } from '../domain/types';
 import { generateDemoWeekend } from '../demo/generateWeekend';
 import { FERMA_ID, OBJECT_TYPES, SCHEMA, type AttrDef, type ObjectTypeName } from './assetsModel';
@@ -41,6 +41,8 @@ export interface SeedState {
   requestTypeId?: string;
   /** Ferma fault id -> JSM issue key. */
   faultIssues: Record<string, string>;
+  /** Set when Assets refused the app (403): Assets calls are then made as the admin who loads the demo. */
+  assetsAsUser?: boolean;
   lastError?: string;
 }
 
@@ -73,8 +75,13 @@ export async function runSeedStep(deps: SeedDeps, weekend: DemoWeekend = generat
   const state = (await deps.load()) ?? emptyState();
   const step = STEPS.find((s) => !state.completed.includes(s)) ?? null;
   if (!step) return { done: true, step: null, completed: STEPS.length, total: STEPS.length, message: 'Demo weekend loaded.' };
+  // Assets calls go as the app; if the site refuses the app, as the admin who clicked (remembered across steps).
+  const app = withFallbackOn403(deps.app, deps.user, (p) => p.startsWith('/jsm/assets/'), {
+    startOnFallback: state.assetsAsUser,
+    onSwitch: (asUser) => (state.assetsAsUser = asUser || undefined),
+  });
   try {
-    const outcome = await STEP_IMPL[step](deps, state, weekend);
+    const outcome = await STEP_IMPL[step]({ ...deps, app }, state, weekend);
     if (typeof outcome !== 'string') {
       // Not finished yet (e.g. waiting for JSM to provision a project): keep the step open, the UI calls again.
       state.lastError = undefined;
@@ -107,7 +114,7 @@ const STEP_IMPL: Record<StepName, StepImpl> = {
       state.schemaId = existing.id;
       return 'Found the Ferma Assets schema.';
     }
-    const created = await app.request<{ id: string }>('POST', `${assetsBase(state)}/objectschema/create`, {
+    const created = await createSchemaOrExplain(app, state, {
       name: SCHEMA.name,
       objectSchemaKey: SCHEMA.key,
       description: SCHEMA.description,
@@ -240,6 +247,22 @@ const STEP_IMPL: Record<StepName, StepImpl> = {
 };
 
 /** Global icons; if the site refuses that endpoint, borrow icons used by object types in any schema. */
+/** Creates the Ferma schema; a 403 becomes a message that says how to fix it. */
+async function createSchemaOrExplain(app: ProductClient, state: SeedState, body: unknown): Promise<{ id: string }> {
+  try {
+    return await app.request<{ id: string }>('POST', `${assetsBase(state)}/objectschema/create`, body);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) {
+      throw new Error(ASSETS_FORBIDDEN);
+    }
+    throw e;
+  }
+}
+
+export const ASSETS_FORBIDDEN =
+  'Assets did not let Ferma create its schema: only Jira administrators may. In Jira settings > System > Global permissions, ' +
+  'add the group atlassian-addons-admin to "Administer Jira", then click Resume loading.';
+
 async function loadIcons(app: ProductClient, state: SeedState): Promise<{ id: string; name: string }[]> {
   const base = assetsBase(state);
   try {

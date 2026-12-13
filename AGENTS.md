@@ -71,13 +71,14 @@ Seeder notes (learned on the dev site):
 - `icon/global` and `config/referencetype` return 401 for the app; the seeder falls back to icons and reference types used by existing schemas.
 - The app does not create JSM projects: `POST /rest/api/3/project` failed on the dev site (templates missing; one made a service_desk project with no service desk). Setup shows a picker of service projects (`listServiceProjects` resolver); the choice is saved in Forge storage (`settings:faultProjectKey`). With no choice it uses key FERMA, a project named "Ferma…", or the only service project; otherwise `seedStep` returns `{ needsProject }` and the UI asks. Dev site project: "Ferma Race Faults", key FRM.
 - Request type preference for faults: fault, broken hardware, problem, incident, report, issue, help.
+- Assets lets only Jira administrators create object schemas. Where the app's group (atlassian-addons-admin) lacks "Administer Jira" (the Codegeist dev site), Assets calls fall back to the admin who clicked (`withFallbackOn403`, remembered as `assetsAsUser`); if no user token is available either, the seeder says which permission to grant.
 - Fault requests carry an indexed `ferma` issue property (manifest `jira:entityProperty`) so the seeder can find them again.
 
 Live re-planning: the `ferma-fault-intake` trigger (avi:jira:created/updated:issue) adds new requests in the fault project as faults and resolves faults whose request is done, then re-plans at the demo time. The plan state (`plan:state`: plannedAt + locked jobs) lives in Forge storage; reloading the demo weekend clears it with choices, events and triage. The board polls every 30 s and has "Re-plan now" and "Log a test fault for car 2" (creates a real JSM request).
 
 Setup page: "Reset the demo to its start" (`resetDemo`, Jira admins only) regenerates the weekend with the seeded request keys, restarts the demo clock and clears choices, plan state, events and triage; requests added later stay open in Jira and are listed. `setFaultProject` (admins only) saves `settings:faultProjectKey`. The page is read-only for timetable, mechanics, templates and Assets; editing them is not built.
 
-Rovo: `rovo:agent` "Ferma" with five read-only `action` modules (`ferma-weekend-status`, `ferma-car-options`, `ferma-what-if-borrow`, `ferma-explain-fault`, `ferma-find-rules`), each a function `rovo-*` exported from `src/index.ts`. The same actions are the tools of the `rovo:mcp` module `ferma-mcp`. `app.rovo` (tag, description, keywords) is required with `rovo:mcp`. Actions return the scheduler's numbers; the agent prompt forbids computing them and cannot apply options (people apply them on the board). Rovo must be activated on the site for the agent to appear.
+Rovo: `rovo:agent` "Ferma" with five read-only `action` modules (`ferma-weekend-status`, `ferma-car-options`, `ferma-what-if-borrow`, `ferma-explain-fault`, `ferma-find-rules`), each a function `rovo-*` exported from `src/index.ts`. The same actions are the tools of the `rovo:mcp` module `ferma-mcp`. `app.rovo` (tag, description, keywords) is required with `rovo:mcp`. Actions return the scheduler's numbers; the agent prompt forbids computing them and cannot apply options (people apply them on the board). Rovo must be activated on the site for the agent to appear; it is on the Codegeist dev site (one-atlas-lwxc.atlassian.net, until 2027-03-12, fault project FRM).
 
 Planned (not built yet): Forge SQL migrations, editing setup data.
 
@@ -97,6 +98,7 @@ All from the repo root. Node version is pinned in `.nvmrc` (24.24.0): run `nvm u
 | Deploy to development | `npm run build && npx forge deploy -e development` |
 | Install on the dev site | `npx forge install -e development --product jira --site <your-site>.atlassian.net` |
 | Upgrade an install after adding scopes | `npx forge install --upgrade -e development --product jira --site <your-site>.atlassian.net` |
+| Codegeist dev site (free, with Rovo, 90 days) | `npx forge site provision`, then `npx forge install --demo-site -e development --product jira` |
 | Tunnel (live backend reload) | `npx forge tunnel` (UI: `npm run dev:board` in a second terminal, then reload Jira) |
 
 `forge deploy` must run after `npm run build`: Forge uploads `static/ui/build/*` as it is.
