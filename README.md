@@ -4,6 +4,8 @@
 
 Codegeist 2026 entry. Category: Apps for Specialized Industries (motorsport). Built on Atlassian Forge; runs entirely on Atlassian (no external egress).
 
+![The Weekend Board: car 23 misses Qualifying by 18 minutes on the current plan](docs/board.png)
+
 ---
 
 ## The problem
@@ -25,6 +27,8 @@ The deadlines are hard. The FIA forbids garage work during overnight Restricted 
 
 **The scheduler is deterministic and explainable. There is no LLM anywhere in the scheduling path.** The same inputs always give the same plan. Every job records why it sits where it does: waiting for a mechanic, a spare, a preceding job or a curfew window.
 
+![The options for car 23: borrowing car 2's spare floor makes Qualifying with 6 minutes in hand](docs/options.png)
+
 ## Screens
 
 | Screen | Where | What it shows |
@@ -34,6 +38,8 @@ The deadlines are hard. The FIA forbids garage work during overnight Restricted 
 | **Fault panel** | On each JSM request | The fault's jobs, mechanics, times and spare, whether it is on the critical path, and its duration source ("Learned from 13 similar faults: 19 min (range 14 to 20)"). |
 | **Ferma setup** | Jira settings › Apps › Ferma setup | Demo load and reset, fault project picker, timetable and curfew windows, crew, job templates (template vs planned duration), Assets mapping. |
 | **Ferma agent** | Rovo Chat | Weekend status, a car's options, what-if borrow, explain a fault, find FIA rules. |
+
+![The timeline after the borrow: every job on car 23 finishes before Qualifying](docs/timeline.png)
 
 ## Install and try it (judges)
 
@@ -106,7 +112,7 @@ npx forge install -e development --product jira --site <your-site>.atlassian.net
 
 For a free site with Rovo: `npx forge site provision`, then `npx forge install --demo-site -e development --product jira`.
 
-The repo layout, conventions and design rules are in [AGENTS.md](AGENTS.md). The product brief is in [BRIEF.md](BRIEF.md).
+The backend, scheduler, options engine and rules file are in `src/`; the Custom UI is in `static/ui/`. Tests sit next to the code as `*.test.ts`.
 
 ## Privacy and terms
 
