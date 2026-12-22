@@ -1,6 +1,6 @@
 {
   "$comment": "Rules the Ferma scheduler obeys. Every rule cites its article and page in the source below. Text is paraphrased, not quoted. 'ambiguities' records how unclear text was settled; any entry with needsDecision=true is still open and the scheduler marks results that depend on it.",
-  "rulesFileVersion": "2026.09.2",
+  "rulesFileVersion": "2026.09.3",
   "source": {
     "title": "2026 Formula 1 Sporting Regulations, Section B",
     "issuer": "FIA",
@@ -16,7 +16,7 @@
       "issueDate": "2026-06-25",
       "url": "https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_07_-_2026-06-25.pdf",
       "sha256": "77ecb97eaf08598c40073ebc9c52c8ec943dccef77af0c3a406edde7534b5110",
-      "note": "The brief linked Issue 7. Articles B3.1.3, B3.4, B3.5, B5.2.2, B8.1 and B9.5 are word-for-word the same in Issue 9. Appendix B2 changed (sections 7, 8.5 and 12)."
+      "note": "Also checked against Issue 7: articles B3.1.3, B3.4, B3.5, B5.2.2, B8.1 and B9.5 are word-for-word the same in Issue 9. Appendix B2 changed (sections 7, 8.5 and 12)."
     }
   },
   "conventions": {
@@ -899,7 +899,7 @@
     {
       "id": "AMB-SPARE-CHASSIS",
       "article": "B3.1.3a, B8.1.1, Appendix B2 §11.1",
-      "issue": "The brief says switching to the spare chassis means a pit-lane start under parc fermé. The text does not say that. Under parc fermé a chassis change for accident damage is a permitted work (B2 §11.1), so it is not a parc fermé breach. The real cost is B3.1.3a: at a standard event, a car scrutineered after FP3 starts cannot be used until the Pit Lane opens before the Race, so it misses Qualifying. A pit-lane start applies only if the change breaks parc fermé (B3.5.3), for example a different set-up.",
+      "issue": "A common reading is that switching to the spare chassis means a pit-lane start under parc fermé. The text does not say that. Under parc fermé a chassis change for accident damage is a permitted work (B2 §11.1), so it is not a parc fermé breach. The real cost is B3.1.3a: at a standard event, a car scrutineered after FP3 starts cannot be used until the Pit Lane opens before the Race, so it misses Qualifying. A pit-lane start applies only if the change breaks parc fermé (B3.5.3), for example a different set-up.",
       "interpretationUsed": "Spare chassis after FP3 starts = car misses Qualifying (unclassified, B2.4.3b). Pit-lane start only if the replacement breaks parc fermé conditions.",
       "needsDecision": false,
       "decision": "2026-12-13: follow the text. The demo and options engine model the spare chassis per B3.1.3a, not as a pit-lane start.",
